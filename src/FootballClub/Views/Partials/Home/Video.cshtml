@@ -1,0 +1,18 @@
+@inherits UmbracoViewPage<Home>
+@using FootballClub.Features.Site
+@{
+    string? embedUrl = VideoEmbed.EmbedUrl(Model.VideoUrl);
+}
+@if (embedUrl is not null)
+{
+    <section class="fc-video">
+        @if (Model.VideoBackground is not null)
+        {
+            <img src="@Model.VideoBackground.GetCropUrl(width: 1920)" alt="" loading="lazy">
+        }
+        <div>
+            <button type="button" class="fc-play" data-video="@embedUrl" data-caption="@Model.VideoTitle" aria-label="@Model.VideoTitle">@Icons.Svg("play", 32)</button>
+            <h2>@Model.VideoTitle</h2>
+        </div>
+    </section>
+}

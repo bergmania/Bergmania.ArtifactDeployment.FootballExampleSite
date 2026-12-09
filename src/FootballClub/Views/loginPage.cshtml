@@ -1,0 +1,61 @@
+﻿@inherits UmbracoViewPage<LoginPage>
+@using Umbraco.Cms.Core.Security
+@using Umbraco.Cms.Web.Website.Controllers
+@using Umbraco.Cms.Web.Common.Models
+@inject IMemberManager MemberManager
+@{
+    Layout = "master.cshtml";
+    Home home = Model.Home();
+
+    // When Umbraco shows this page in place of a protected page, send the member back to that page after login.
+    IPublishedContent requested = Umbraco.AssignedContentItem;
+    string redirectUrl = Context.Request.Path.Value is { } path && requested.Id != Model.Id && path != Model.Url()
+        ? path
+        : home.MembersPage?.Url() ?? home.Url();
+    var loginModel = new LoginModel { RedirectUrl = redirectUrl };
+    string Label(string key) => Umbraco.GetDictionaryValue(key);
+}
+<section class="fc-section">
+    <div class="fc-wrap">
+        <div class="fc-member">
+            <div class="fc-panel">
+                    <p class="fc-lead">@Model.Intro</p>
+                    @if (MemberManager.IsLoggedIn())
+                    {
+                        <p>@Label("Member.AlreadyLoggedIn")</p>
+                        <a class="fc-btn" href="@redirectUrl">@Label("Common.Continue")</a>
+                    }
+                    else
+                    {
+                        using (Html.BeginUmbracoForm<UmbLoginController>("HandleLogin", new { RedirectUrl = loginModel.RedirectUrl }))
+                        {
+                            <fieldset class="fc-fieldset">
+                                <div asp-validation-summary="ModelOnly" class="fc-validation"></div>
+                                <div class="fc-field">
+                                    <label for="loginModel_Username">@Label("Member.Email")</label>
+                                    <input asp-for="@loginModel.Username" id="loginModel_Username" class="fc-input" autocomplete="username" placeholder="@Label("Member.Email")" />
+                                    <span asp-validation-for="@loginModel.Username" class="fc-validation"></span>
+                                </div>
+                                <div class="fc-field">
+                                    <label for="loginModel_Password">@Label("Member.Password")</label>
+                                    <input asp-for="@loginModel.Password" id="loginModel_Password" class="fc-input" autocomplete="current-password" placeholder="@Label("Member.Password")" />
+                                    <span asp-validation-for="@loginModel.Password" class="fc-validation"></span>
+                                </div>
+                                <div class="fc-field">
+                                    @* A bool is implicitly required, so Forms' client validation would block an unchecked box without saying why. *@
+                                    <label class="fc-check"><input asp-for="@loginModel.RememberMe" data-val="false" /> @Label("Member.RememberMe")</label>
+                                </div>
+                                <div class="fc-field">
+                                    <button type="submit" class="fc-btn">@Label("Member.Login")</button>
+                                </div>
+                            </fieldset>
+                        }
+                        if (home.RegisterPage is not null)
+                        {
+                            <p class="fc-switch">@Label("Member.NoAccount") <a href="@home.RegisterPage.Url()">@Label("Member.Register")</a></p>
+                        }
+                    }
+            </div>
+        </div>
+    </div>
+</section>

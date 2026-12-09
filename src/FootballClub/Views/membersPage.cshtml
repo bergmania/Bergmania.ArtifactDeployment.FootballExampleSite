@@ -1,0 +1,16 @@
+﻿@inherits UmbracoViewPage<MembersPage>
+@using Umbraco.Cms.Core.Security
+@inject IMemberManager MemberManager
+@{
+    Layout = "master.cshtml";
+    var member = await MemberManager.GetCurrentMemberAsync();
+}
+<section class="fc-section">
+    <div class="fc-wrap fc-prose">
+        @if (member is not null)
+        {
+            <p class="fc-notice">@Umbraco.GetDictionaryValue("Member.LoggedInAs") @member.Name</p>
+        }
+        @Model.BodyText
+    </div>
+</section>

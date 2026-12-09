@@ -1,0 +1,53 @@
+﻿@inherits UmbracoViewPage
+@using FootballClub.Features.Site
+@{
+    Home home = Model.Home();
+    string? metaTitle = Model.Value<string>("metaTitle");
+    string title = !string.IsNullOrWhiteSpace(metaTitle)
+        ? metaTitle
+        : Model is Home ? home.SiteName : $"{Model.Name} | {home.SiteName}";
+    string culture = System.Globalization.CultureInfo.CurrentUICulture.TwoLetterISOLanguageName;
+}
+<!doctype html>
+<html lang="@culture">
+<head>
+    <meta charset="utf-8">
+    <title>@title</title>
+    <meta name="description" content="@Model.Value("metaDescription")">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#0b1f33">
+    <link rel="icon" href="@home.Logo?.GetCropUrl(width: 64)">
+    <link rel="stylesheet" href="/App_Plugins/UmbracoForms/assets/themes/default/style.min.css" asp-append-version="true">
+    <link rel="stylesheet" href="/assets/css/club.css" asp-append-version="true">
+    @foreach (var hreflang in new[] { "da-DK", "en-US" })
+    {
+        <link rel="alternate" hreflang="@hreflang" href="@Model.Url(culture: hreflang, mode: UrlMode.Absolute)">
+    }
+    <script>document.documentElement.classList.add("fc-js")</script>
+    @* Client-side validation for Umbraco Forms, shipped with the Forms package. *@
+    <script src="/App_Plugins/UmbracoForms/assets/aspnet-client-validation/dist/aspnet-validation.min.js" asp-append-version="true"></script>
+    <script src="/assets/js/club.js" asp-append-version="true" defer></script>
+    @await RenderSectionAsync("head", required: false)
+</head>
+<body>
+    <a class="fc-skip" href="#main">@Umbraco.GetDictionaryValue("Common.SkipToContent")</a>
+    @await Html.PartialAsync("Site/Header", Model)
+    @if (Model is not Home)
+    {
+        @await Html.PartialAsync("Site/Banner")
+    }
+    @await RenderSectionAsync("hero", required: false)
+    <main id="main">
+        @RenderBody()
+    </main>
+    @await Html.PartialAsync("Site/Footer", home)
+    <dialog class="fc-dialog" data-dialog>
+        <div class="fc-dialog__bar">
+            <span data-dialog-caption></span>
+            <button type="button" data-dialog-close aria-label="@Umbraco.GetDictionaryValue("Common.Close")">@Icons.Svg("x")</button>
+        </div>
+        <div data-dialog-body></div>
+    </dialog>
+    @await RenderSectionAsync("scripts", required: false)
+</body>
+</html>

@@ -1,0 +1,111 @@
+# Football club demo site
+
+A bilingual (Danish and English) football club website on Umbraco 17, deployed to Umbraco Cloud with artifact deployments and the Umbraco CLI. It's a working example of a full pipeline: push to `main`, deploy to dev and test it, then promote the same artifact to live through a deployment slot.
+
+The club, players, sponsors and results are fictional. The design, styles, scripts and images are original and MIT licensed.
+
+## What's in it
+
+- **Umbraco 17.8** on .NET 10, with every text editable in the backoffice (content or dictionary items).
+- **uSync** as the source of truth for document types, content, dictionary, media items, forms and automations.
+- **Umbraco Forms** for the contact form and the newsletter signup, and **Umbraco Automate** for what happens after a signup.
+- **Members**: register, log in, log out and a protected members area.
+- **Map** on the contact page with [Bergmania.OpenStreetMap](https://github.com/bergmania/Bergmania.OpenStreetMap).
+- **Front end** without a framework: one stylesheet (`club.css`), one small script (`club.js`) and inline [Lucide](https://lucide.dev) icons. Assets get a cache buster and a one-year immutable cache.
+- **Acceptance tests** with [TUnit](https://tunit.dev) and Playwright, run against each deployed environment.
+
+## Run it locally
+
+You need the .NET 10 SDK.
+
+1. Copy `src/FootballClub/appsettings.Local.example.json` to `appsettings.Local.json` in the same folder and fill in a local admin password and an `HMACSecretKey` (64 random bytes, base64). The file is git-ignored.
+2. Run the site:
+
+   ```bash
+   dotnet run --project src/FootballClub --launch-profile Umbraco.Web.UI
+   ```
+
+3. Open https://localhost:44389. The first start creates a SQLite database and imports everything from uSync, including the content and media.
+
+The backoffice is at `/umbraco`, with the admin user from `appsettings.Local.json`.
+
+## Repository layout
+
+| Path | What |
+|---|---|
+| `src/FootballClub` | The Umbraco site. Code lives in feature folders under `Features/`. |
+| `src/FootballClub/uSync/v17` | Schema, content, dictionary and media items. |
+| `src/FootballClub/wwwroot/media` | The media files. uSync carries the items, not the files, so they ship with the artifact. |
+| `tests/FootballClub.AcceptanceTests` | TUnit + Playwright tests that run against a deployed site. |
+| `tools/media/generate_media.py` | Draws every image in `wwwroot/media` (needs Pillow). |
+| `.github/workflows` | The deployment pipeline. |
+
+## Deployment pipeline
+
+```mermaid
+flowchart LR
+    push[Push to main] --> build[Build] --> upload[Upload artifact]
+    upload --> dev[Deploy to dev] --> testdev[Tests on dev]
+    testdev -. "Promote to live (manual)" .-> approve{Approval}
+    approve -- slot --> slot[Deploy to live slot] --> testslot[Tests on slot]
+    testslot -- pass --> swap[Swap] --> testlive[Tests on live]
+    testslot -- fail --> reject[Reject]
+    approve -- direct --> live[Deploy to live] --> testlive
+```
+
+**Deploy to dev** (`deploy-dev.yml`) runs on every push to `main`. It builds the solution, uploads one artifact, deploys it to dev and runs the full test suite there, including the tests that register a member and send the contact form. Pull requests only build.
+
+**Promote to live** (`promote-live.yml`) is started by hand from the Actions tab. It takes the artifact last deployed to dev (or one you name) and asks for approval on the `live` GitHub environment. Pick a mode:
+
+- **slot**: deploys to live's deployment slot and runs the read-only tests against the slot while live keeps serving the old version. Green tests swap the slot into live. Red tests reject it, and live is untouched.
+- **direct**: deploys straight to live. Use it when the old and new code can't run side by side on the same database, for example after a breaking change to document types. The read-only tests run against live afterwards.
+
+The slot shares live's database and media storage, so the tests never create data there. Anything that runs at startup, such as the media file sync, already touches live while the slot boots.
+
+### Setting up the pipeline
+
+In the GitHub repository settings:
+
+1. **Secret** `UMBRACO_CLOUD_API_KEY`: the CI/CD API key from the Umbraco Cloud portal (Configuration > CI/CD Flow).
+2. **Variables**:
+   - `UMBRACO_CLOUD_PROJECT_ID`: the Cloud project ID.
+   - `DEV_URL`: for example `https://dev-<project>.<region>.umbraco.io`.
+   - `LIVE_URL`: the live URL.
+   - `LIVE_SLOT_URL`: the slot's preview URL, for example `https://prewarm-<project>.<region>.umbraco.io`.
+3. **Environments** `dev` and `live`. Add yourself as a required reviewer on `live`. That approval is the manual guard before anything reaches production.
+
+The pipeline deploys with `--no-schema-extraction` because the site doesn't use Umbraco Deploy.
+
+### Content changes and uSync
+
+uSync imports settings (document types, data types and so on) at every startup, but content, dictionary items, media items and forms only on the first boot of an empty database. That keeps editors' changes safe. When a release changes content or dictionary items, run a uSync import of those in the backoffice of each existing environment after deploying. The acceptance test `Get_Home_HasDictionaryLabels` fails when an environment is missing dictionary items.
+
+## Running the tests
+
+The tests need a running site and a Chromium for Playwright:
+
+```bash
+dotnet build tests/FootballClub.AcceptanceTests
+```
+
+```bash
+pwsh tests/FootballClub.AcceptanceTests/bin/Debug/net10.0/playwright.ps1 install chromium
+```
+
+```bash
+SITE_URL=https://localhost:44389 dotnet run --project tests/FootballClub.AcceptanceTests
+```
+
+Set `SITE_ALLOW_WRITES=true` to also run the tests that create a member and a contact form entry. Only do that against local or dev.
+
+## Regenerating the images
+
+```bash
+python3 tools/media/generate_media.py
+```
+
+The script keeps every file's path and pixel size, so the media items in uSync keep pointing at them. On Umbraco Cloud, the media sync at startup replaces a file in blob storage only when it's byte for byte a file an earlier version shipped (listed in `Features/MediaFiles/replaceable-media.sha256`). Add the old hashes there when you replace images that are already deployed.
+
+## License
+
+MIT, see [LICENSE](LICENSE). Third-party parts are listed in [NOTICE.md](NOTICE.md).

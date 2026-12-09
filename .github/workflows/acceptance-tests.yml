@@ -1,0 +1,71 @@
+# Runs the TUnit + Playwright acceptance tests against a deployed site. Called by the other workflows.
+name: Acceptance tests
+
+on:
+  workflow_call:
+    inputs:
+      site-url:
+        description: The site under test, for example https://dev-berg-artifact.secent01.umbraco.io
+        required: true
+        type: string
+      allow-writes:
+        description: Run the tests that create a member and a contact form entry. Never true against live or its slot.
+        required: false
+        type: boolean
+        default: false
+      ref:
+        description: The commit whose tests to run.
+        required: false
+        type: string
+        default: ''
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: Test ${{ inputs.site-url }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ inputs.ref }}
+
+      - uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Build the tests
+        run: dotnet build tests/FootballClub.AcceptanceTests -c Release
+
+      - name: Install Chromium for Playwright
+        run: pwsh tests/FootballClub.AcceptanceTests/bin/Release/net10.0/playwright.ps1 install --with-deps chromium
+
+      # A deployment can report done a little before the site answers; wait for the home page first.
+      - name: Wait for the site
+        run: |
+          for i in $(seq 1 30); do
+            code=$(curl -s -o /dev/null -w '%{http_code}' "${{ inputs.site-url }}/" || true)
+            [ "$code" = "200" ] && exit 0
+            echo "Home page answered $code, waiting"; sleep 10
+          done
+          echo "The site did not answer 200 in time"; exit 1
+
+      - name: Run the tests
+        env:
+          SITE_URL: ${{ inputs.site-url }}
+          SITE_ALLOW_WRITES: ${{ inputs.allow-writes }}
+        run: >
+          dotnet run --project tests/FootballClub.AcceptanceTests -c Release --no-build --
+          --report-trx --results-directory ${{ github.workspace }}/test-results
+
+      - name: Upload test results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: acceptance-tests-${{ github.run_id }}-${{ github.run_attempt }}-${{ strategy.job-index }}
+          path: |
+            test-results
+            tests/FootballClub.AcceptanceTests/bin/Release/net10.0/TestResults
+          if-no-files-found: ignore

@@ -1,0 +1,30 @@
+﻿@inherits UmbracoViewPage<FixturesPage>
+@inject TimeProvider Time
+@{
+    Layout = "master.cshtml";
+    var upcoming = Model.Children<Match>()?.Upcoming(Time.GetLocalNow()).ToList() ?? [];
+}
+<section class="fc-section">
+    <div class="fc-wrap">
+        @if (!string.IsNullOrWhiteSpace(Model.Intro))
+        {
+            <p class="fc-lead">@Model.Intro</p>
+        }
+        @if (upcoming.Count == 0)
+        {
+            <p class="fc-notice">@Umbraco.GetDictionaryValue("Match.NoUpcoming")</p>
+        }
+        <div class="fc-fixtures">
+            @foreach (Match match in upcoming)
+            {
+                @await Html.PartialAsync("Match/UpcomingCard", match)
+            }
+        </div>
+    </div>
+</section>
+@if (Model.BackgroundImage is not null)
+{
+    <div class="fc-video" aria-hidden="true" style="min-height: clamp(160px, 25vw, 320px)">
+        <img src="@Model.BackgroundImage.GetCropUrl(width: 1920)" alt="" loading="lazy">
+    </div>
+}

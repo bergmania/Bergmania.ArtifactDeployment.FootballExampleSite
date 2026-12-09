@@ -1,0 +1,54 @@
+﻿@inherits UmbracoViewPage<Match>
+@using FootballClub.Features.Site
+@{
+    Layout = "master.cshtml";
+    bool played = Model.IsPlayed();
+    string Label(string key) => Umbraco.GetDictionaryValue(key);
+    string outcome = Model.OutcomeKeyFor(Model.Home().OurClub);
+    string badge = outcome switch { "Match.Win" => "fc-badge--win", "Match.Loss" => "fc-badge--loss", _ => "" };
+}
+<section class="fc-section">
+    <div class="fc-wrap fc-article">
+        <div class="fc-scoreboard">
+            <div>
+                <img class="fc-crest fc-crest--lg" src="@Model.HomeTeam.LogoUrl()" alt="">
+                <h2>@Model.HomeTeam?.Name</h2>
+            </div>
+            <div>
+                @if (played)
+                {
+                    <div class="fc-scoreboard__score">@Model.HomeScore – @Model.AwayScore</div>
+                    <span class="fc-badge @badge">@Label(outcome)</span>
+                }
+                else
+                {
+                    <div class="fc-scoreboard__vs">@Label("Match.Versus")</div>
+                }
+            </div>
+            <div>
+                <img class="fc-crest fc-crest--lg" src="@Model.AwayTeam.LogoUrl()" alt="">
+                <h2>@Model.AwayTeam?.Name</h2>
+            </div>
+        </div>
+        <ul class="fc-detail-meta">
+            <li>@Icons.Svg("trophy", 18) <strong>@Label("Match.Competition"):</strong> @Model.Competition</li>
+            <li>@Icons.Svg("clock", 18) <strong>@Label("Match.KickOff"):</strong> @Model.KickOff.ToString(Label("Format.DateTime"))</li>
+            <li>@Icons.Svg("map-pin", 18) <strong>@Label("Match.Venue"):</strong> @Model.Venue</li>
+        </ul>
+        @if (played)
+        {
+            <div class="fc-prose">
+                <h2>@Label("Match.Report")</h2>
+                @Model.MatchReport
+                @if (Model.MatchImage is not null)
+                {
+                    <img src="@Model.MatchImage.GetCropUrl(width: 1640)" alt="" loading="lazy">
+                }
+            </div>
+        }
+        else if (Model.TicketLink is { } tickets)
+        {
+            <a class="fc-btn" href="@tickets.Url" target="@tickets.Target">@Icons.Svg("ticket", 18) @tickets.Name</a>
+        }
+    </div>
+</section>

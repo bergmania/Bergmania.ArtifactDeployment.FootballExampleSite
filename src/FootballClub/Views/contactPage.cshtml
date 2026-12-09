@@ -1,0 +1,44 @@
+﻿@inherits UmbracoViewPage<ContactPage>
+@using FootballClub.Features.Site
+@{
+    Layout = "master.cshtml";
+}
+@section scripts {
+    @Html.LeafletScripts()
+}
+<section class="fc-section">
+    <div class="fc-wrap fc-split fc-split--aside">
+        <div>
+            <p class="fc-lead">@Model.Intro</p>
+            <ul class="fc-contactlist">
+                @if (!string.IsNullOrWhiteSpace(Model.Address))
+                {
+                    <li>@Icons.Svg("map-pin")<address>@Model.Address</address></li>
+                }
+                @if (!string.IsNullOrWhiteSpace(Model.Phone))
+                {
+                    <li>@Icons.Svg("phone")<a href="tel:@Model.Phone.Replace(" ", "")">@Model.Phone</a></li>
+                }
+                @if (!string.IsNullOrWhiteSpace(Model.Email))
+                {
+                    <li>@Icons.Svg("mail")<a href="mailto:@Model.Email">@Model.Email</a></li>
+                }
+            </ul>
+        </div>
+        <div class="fc-panel">
+            <h2>@Model.FormHeading</h2>
+            @if (Model.ContactForm is Guid formId)
+            {
+                <div class="fc-form">
+                    @await Component.InvokeAsync("RenderForm", new { formId, theme = "default", includeScripts = true })
+                </div>
+            }
+        </div>
+    </div>
+</section>
+@if (Model.Map is not null)
+{
+    <div class="fc-map">
+        @Model.Map.LeafletRendering()
+    </div>
+}

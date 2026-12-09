@@ -1,0 +1,52 @@
+@inherits UmbracoViewPage<Home>
+@using FootballClub.Features.Site
+@inject TimeProvider Time
+@{
+    Match? next = Model.AllMatches().Upcoming(Time.GetLocalNow()).FirstOrDefault();
+}
+@if (next is not null)
+{
+    <section class="fc-section fc-section--pitch fc-nextmatch">
+        <div class="fc-wrap">
+            <div>
+                <p class="fc-kicker">@Model.NextMatchTitle</p>
+                <div class="fc-versus">
+                    <div class="fc-versus__team">
+                        <img class="fc-crest" src="@next.HomeTeam.LogoUrl(small: true)" alt="">
+                        <h3>@next.HomeTeam?.Name</h3>
+                    </div>
+                    <span class="fc-versus__vs">@Umbraco.GetDictionaryValue("Match.Versus")</span>
+                    <div class="fc-versus__team">
+                        <img class="fc-crest" src="@next.AwayTeam.LogoUrl(small: true)" alt="">
+                        <h3>@next.AwayTeam?.Name</h3>
+                    </div>
+                </div>
+                <ul class="fc-matchmeta">
+                    <li>@Icons.Svg("trophy", 18) @next.Competition</li>
+                    <li>@Icons.Svg("calendar", 18) @next.KickOff.ToString(Umbraco.GetDictionaryValue("Format.DateTime"))</li>
+                    <li>@Icons.Svg("map-pin", 18) @next.Venue</li>
+                </ul>
+            </div>
+            <div>
+                <div class="fc-countdown" data-countdown
+                     data-kickoff="@next.KickOff.ToString("s", System.Globalization.CultureInfo.InvariantCulture)"
+                     data-day="@Umbraco.GetDictionaryValue("Countdown.Day")" data-days="@Umbraco.GetDictionaryValue("Countdown.Days")"
+                     data-hour="@Umbraco.GetDictionaryValue("Countdown.Hour")" data-hours="@Umbraco.GetDictionaryValue("Countdown.Hours")"
+                     data-minute="@Umbraco.GetDictionaryValue("Countdown.Minute")" data-minutes="@Umbraco.GetDictionaryValue("Countdown.Minutes")"
+                     data-second="@Umbraco.GetDictionaryValue("Countdown.Second")" data-seconds="@Umbraco.GetDictionaryValue("Countdown.Seconds")">
+                    @foreach (string unit in new[] { "days", "hours", "minutes", "seconds" })
+                    {
+                        <div data-unit="@unit"><strong>--</strong><span>@Umbraco.GetDictionaryValue("Countdown." + char.ToUpperInvariant(unit[0]) + unit[1..])</span></div>
+                    }
+                </div>
+                <div class="fc-btns">
+                    <a class="fc-btn fc-btn--quiet" href="@next.Url()">@Umbraco.GetDictionaryValue("Common.ReadMore")</a>
+                    @if (next.TicketLink is { } tickets)
+                    {
+                        <a class="fc-btn" href="@tickets.Url" target="@tickets.Target">@Icons.Svg("ticket", 18) @tickets.Name</a>
+                    }
+                </div>
+            </div>
+        </div>
+    </section>
+}

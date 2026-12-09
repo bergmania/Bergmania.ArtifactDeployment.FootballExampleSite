@@ -1,0 +1,10 @@
+@inherits UmbracoViewPage<Player>
+<a class="fc-player" href="@Model.Url()">
+    <span class="fc-player__number" aria-hidden="true">@Model.ShirtNumber</span>
+    <figure><img src="@Model.Photo?.Url()" alt="" loading="lazy"></figure>
+    <div class="fc-player__body">
+        <span class="fc-tag">@Model.Position</span>
+        <h3>@Model.Name</h3>
+        <p>#@Model.ShirtNumber · @Model.Nationality · @Model.Goals @Umbraco.GetDictionaryValue("Player.Goals").ToLowerInvariant()</p>
+    </div>
+</a>

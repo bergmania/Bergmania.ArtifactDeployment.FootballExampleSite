@@ -1,0 +1,29 @@
+@inherits UmbracoViewPage<Home>
+@using FootballClub.Features.Site
+@inject TimeProvider Time
+@{
+    var upcoming = Model.AllMatches().Upcoming(Time.GetLocalNow()).Skip(1).Take(4).ToList();
+    FixturesPage? fixturesPage = Model.FirstChildOfType<FixturesPage>();
+}
+@if (upcoming.Count > 0)
+{
+    <section class="fc-section fc-section--paper">
+        <div class="fc-wrap fc-split fc-split--aside" data-reveal>
+            <div>
+                <p class="fc-kicker">@Model.FixturesTitle</p>
+                <h2>@Model.FixturesHeading</h2>
+                <p class="fc-lead">@fixturesPage?.Intro</p>
+                @if (fixturesPage is not null)
+                {
+                    <a class="fc-btn fc-btn--quiet" href="@fixturesPage.Url()">@Umbraco.GetDictionaryValue("Common.ViewAll") @Icons.Svg("arrow-right", 18)</a>
+                }
+            </div>
+            <div class="fc-fixtures">
+                @foreach (Match match in upcoming)
+                {
+                    @await Html.PartialAsync("Match/UpcomingCard", match)
+                }
+            </div>
+        </div>
+    </section>
+}

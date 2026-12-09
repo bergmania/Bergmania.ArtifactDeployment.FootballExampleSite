@@ -1,0 +1,48 @@
+@inherits UmbracoViewPage<Home>
+@using FootballClub.Features.Site
+@{
+    var slides = Model.HeroSlides?.Select(b => b.Content).OfType<HeroSlide>().ToList() ?? [];
+}
+@if (slides.Count > 0)
+{
+    <section class="fc-hero fc-pattern fc-carousel" data-carousel data-autoplay="8000" aria-roledescription="carousel">
+        <div class="fc-carousel__track">
+            @for (int i = 0; i < slides.Count; i++)
+            {
+                HeroSlide slide = slides[i];
+                <div class="fc-slide" aria-roledescription="slide" aria-label="@(i + 1) / @slides.Count">
+                    <div>
+                        @if (i == 0)
+                        {
+                            <h1>@slide.Headline <span>@slide.HeadlineHighlight</span></h1>
+                        }
+                        else
+                        {
+                            <h2 class="fc-h1">@slide.Headline <span>@slide.HeadlineHighlight</span></h2>
+                        }
+                        <p>@slide.Subtitle</p>
+                        <div class="fc-btns">
+                            @if (slide.PrimaryLink is { } primary)
+                            {
+                                <a class="fc-btn" href="@primary.Url" target="@primary.Target">@primary.Name @Icons.Svg("arrow-right", 18)</a>
+                            }
+                            @if (slide.SecondaryLink is { } secondary)
+                            {
+                                <a class="fc-btn fc-btn--ghost" href="@secondary.Url" target="@secondary.Target">@secondary.Name</a>
+                            }
+                        </div>
+                    </div>
+                    @if (slide.Image is not null)
+                    {
+                        <figure><img src="@slide.Image.Url()" alt="" width="330" height="634" fetchpriority="@(i == 0 ? "high" : "auto")" loading="@(i == 0 ? "eager" : "lazy")"></figure>
+                    }
+                </div>
+            }
+        </div>
+        <div class="fc-carousel__controls">
+            <div class="fc-carousel__dots" data-label="@Umbraco.GetDictionaryValue("Common.Slide")"></div>
+            <button type="button" data-prev aria-label="@Umbraco.GetDictionaryValue("Common.Previous")">@Icons.Svg("chevron-left")</button>
+            <button type="button" data-next aria-label="@Umbraco.GetDictionaryValue("Common.Next")">@Icons.Svg("chevron-right")</button>
+        </div>
+    </section>
+}

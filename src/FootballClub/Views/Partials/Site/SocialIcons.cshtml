@@ -1,0 +1,11 @@
+@inherits UmbracoViewPage<Home>
+@using FootballClub.Features.Site
+<ul class="fc-social">
+    @foreach (var (url, icon, label) in new[] { (Model.FacebookUrl, "facebook", "Facebook"), (Model.InstagramUrl, "instagram", "Instagram"), (Model.YouTubeUrl, "youtube", "YouTube") })
+    {
+        if (!string.IsNullOrWhiteSpace(url))
+        {
+            <li><a href="@url" target="_blank" rel="noopener" aria-label="@label">@Icons.Svg(icon, 18)</a></li>
+        }
+    }
+</ul>

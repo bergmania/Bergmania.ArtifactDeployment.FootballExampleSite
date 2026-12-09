@@ -1,0 +1,19 @@
+@inherits UmbracoViewPage
+@{
+    IPublishedContent current = Umbraco.AssignedContentItem;
+    string heading = current.Value<string>("heading") is { Length: > 0 } h ? h : current.Name;
+}
+<section class="fc-pagehead fc-pattern">
+    <div class="fc-wrap">
+        <h1>@heading</h1>
+        <nav aria-label="@Umbraco.GetDictionaryValue("Common.Breadcrumb")">
+            <ol class="fc-crumbs">
+                @foreach (var ancestor in current.Ancestors().Reverse())
+                {
+                    <li><a href="@ancestor.Url()">@ancestor.Name</a></li>
+                }
+                <li aria-current="page">@current.Name</li>
+            </ol>
+        </nav>
+    </div>
+</section>

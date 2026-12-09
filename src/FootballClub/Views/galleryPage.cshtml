@@ -1,0 +1,21 @@
+﻿@inherits UmbracoViewPage<GalleryPage>
+@{
+    Layout = "master.cshtml";
+}
+<section class="fc-section">
+    <div class="fc-wrap">
+        @if (!string.IsNullOrWhiteSpace(Model.Intro))
+        {
+            <p class="fc-lead">@Model.Intro</p>
+        }
+        <div class="fc-gallery">
+            @foreach (var image in Model.Images ?? [])
+            {
+                <button type="button" data-lightbox="@image.GetCropUrl(width: 1600)" data-caption="@image.Name">
+                    <img src="@image.GetCropUrl(width: 480, height: 360)" alt="@image.Name" width="480" height="360" loading="lazy">
+                    <span>@image.Name</span>
+                </button>
+            }
+        </div>
+    </div>
+</section>

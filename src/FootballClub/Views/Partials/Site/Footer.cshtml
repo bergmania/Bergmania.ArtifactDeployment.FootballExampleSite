@@ -1,0 +1,76 @@
+@inherits UmbracoViewPage<Home>
+@using FootballClub.Features.Site
+@{
+    Home home = Model;
+    var news = home.FirstChildOfType<NewsPage>()?.Children<NewsArticle>()?.OrderByDescending(n => n.PublishDate).Take(3) ?? [];
+    string dateFormat = Umbraco.GetDictionaryValue("Format.Date");
+}
+<footer class="fc-footer">
+    <div class="fc-wrap fc-footer__grid">
+        <section>
+            <h2>@home.NewsletterTitle</h2>
+            @if (home.NewsletterForm is Guid newsletterForm)
+            {
+                <div class="fc-form">
+                    @await Component.InvokeAsync("RenderForm", new { formId = newsletterForm, theme = "default", includeScripts = true })
+                </div>
+            }
+            @if (home.Sponsors?.Any() == true)
+            {
+                <div class="fc-sponsors">
+                    @foreach (var sponsor in home.Sponsors)
+                    {
+                        <img src="@sponsor.Url()" alt="@sponsor.Name" loading="lazy">
+                    }
+                </div>
+            }
+        </section>
+        <section>
+            <h2>@home.NewsTitle</h2>
+            <ul class="fc-latest">
+                @foreach (var article in news)
+                {
+                    <li>
+                        <img src="@article.Image?.GetCropUrl(width: 128, height: 128)" alt="" width="64" height="64" loading="lazy">
+                        <div>
+                            <a href="@article.Url()">@article.Name</a>
+                            <time datetime="@article.PublishDate.ToString("yyyy-MM-dd")">@article.PublishDate.ToString(dateFormat)</time>
+                        </div>
+                    </li>
+                }
+            </ul>
+        </section>
+        <section class="fc-footer__brand">
+            <a href="@home.Url()"><img src="@home.FooterLogo?.Url()" alt="@home.SiteName" width="70" height="116" loading="lazy"></a>
+            <p>@home.FooterText</p>
+            <ul class="fc-contactlist">
+                @if (!string.IsNullOrWhiteSpace(home.Address))
+                {
+                    <li>@Icons.Svg("map-pin", 18)<address>@home.Address</address></li>
+                }
+                @if (!string.IsNullOrWhiteSpace(home.Email))
+                {
+                    <li>@Icons.Svg("mail", 18)<a href="mailto:@home.Email">@home.Email</a></li>
+                }
+                @if (!string.IsNullOrWhiteSpace(home.Phone))
+                {
+                    <li>@Icons.Svg("phone", 18)<a href="tel:@home.Phone.Replace(" ", "")">@home.Phone</a></li>
+                }
+            </ul>
+            @await Html.PartialAsync("Site/SocialIcons", home)
+        </section>
+    </div>
+    <div class="fc-footer__bar">
+        <div class="fc-wrap">
+            <span>@home.Copyright</span>
+            <nav aria-label="@home.SiteName">
+                <ul>
+                    @foreach (var item in home.NavigationItems())
+                    {
+                        <li><a href="@item.Url()">@item.Name</a></li>
+                    }
+                </ul>
+            </nav>
+        </div>
+    </div>
+</footer>

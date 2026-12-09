@@ -1,0 +1,66 @@
+using Umbraco.Cms.Core.Models.PublishedContent;
+using Umbraco.Cms.Web.Common.PublishedModels;
+using Umbraco.Extensions;
+
+namespace FootballClub.Features.Site;
+
+/// <summary>
+/// Read-side helpers used by the views. Everything here is derived from published content.
+/// </summary>
+public static class SiteExtensions
+{
+    public static Home Home(this IPublishedContent content) =>
+        content.AncestorOrSelf<Home>() ?? throw new InvalidOperationException("Content is not below a Home node.");
+
+    public static IEnumerable<IPublishedContent> NavigationItems(this Home home) =>
+        home.Children()
+            .Where(c => c.IsVisible() && c.TemplateId > 0 && !c.Value<bool>("hideFromNavigation"));
+
+    public static T? FirstChildOfType<T>(this Home home)
+        where T : class, IPublishedContent =>
+        home.Children().OfType<T>().FirstOrDefault();
+
+    public static IEnumerable<Match> AllMatches(this Home home) =>
+        home.FirstChildOfType<FixturesPage>()?.Children<Match>() ?? [];
+
+    public static bool IsPlayed(this Match match) =>
+        match.HasValue("homeScore") && match.HasValue("awayScore");
+
+    public static IEnumerable<Match> Upcoming(this IEnumerable<Match> matches, DateTimeOffset now) =>
+        matches.Where(m => !m.IsPlayed() && m.KickOff >= now.LocalDateTime).OrderBy(m => m.KickOff);
+
+    public static IEnumerable<Match> Played(this IEnumerable<Match> matches) =>
+        matches.Where(m => m.IsPlayed()).OrderByDescending(m => m.KickOff);
+
+    /// <summary>
+    /// Returns the dictionary key describing the outcome for the given club: Match.Win, Match.Loss or Match.Draw.
+    /// </summary>
+    public static string OutcomeKeyFor(this Match match, IPublishedContent? club)
+    {
+        if (club is null || match.HomeScore == match.AwayScore)
+        {
+            return "Match.Draw";
+        }
+
+        bool isHome = match.HomeTeam?.Key == club.Key;
+        bool homeWon = match.HomeScore > match.AwayScore;
+        return isHome == homeWon ? "Match.Win" : "Match.Loss";
+    }
+
+    public static string? LogoUrl(this IPublishedContent? club, bool small = false)
+    {
+        if (club is not Club c)
+        {
+            return null;
+        }
+
+        return (small ? c.SmallLogo?.Url() : null) ?? c.Logo?.Url();
+    }
+
+    public static int Age(this Player player, DateTimeOffset now)
+    {
+        DateTime born = player.DateOfBirth;
+        int age = now.Year - born.Year;
+        return born.Date > now.Date.AddYears(-age) ? age - 1 : age;
+    }
+}

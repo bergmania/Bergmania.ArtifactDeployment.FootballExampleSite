@@ -1,0 +1,71 @@
+@inherits UmbracoViewPage
+@using FootballClub.Features.Site
+@using Umbraco.Cms.Core.Security
+@using Umbraco.Cms.Web.Website.Controllers
+@inject IMemberManager MemberManager
+@{
+    IPublishedContent current = Model;
+    Home home = current.Home();
+    var items = home.NavigationItems().ToList();
+    bool loggedIn = MemberManager.IsLoggedIn();
+    string otherCulture = System.Globalization.CultureInfo.CurrentUICulture.Name == "da-DK" ? "en-US" : "da-DK";
+    string? otherUrl = current.IsPublished(otherCulture) ? current.Url(culture: otherCulture) : home.Url(culture: otherCulture);
+
+    bool IsCurrent(IPublishedContent item) => current.Id == item.Id;
+    bool IsInPath(IPublishedContent item) => current.Path.Split(',').Contains(item.Id.ToString());
+}
+<header class="fc-header" data-header>
+    <div class="fc-topbar">
+        <div class="fc-wrap">
+            @await Html.PartialAsync("Site/SocialIcons", home)
+            <ul class="fc-utility">
+                @if (loggedIn)
+                {
+                    if (home.MembersPage is not null)
+                    {
+                        <li><a href="@home.MembersPage.Url()">@Icons.Svg("user", 16) @home.MembersPage.Name</a></li>
+                    }
+                    <li>
+                        @using (Html.BeginUmbracoForm<UmbLoginStatusController>("HandleLogout", new { RedirectUrl = home.Url() }))
+                        {
+                            <button type="submit" class="fc-linkbutton">@Icons.Svg("log-out", 16) @Umbraco.GetDictionaryValue("Member.Logout")</button>
+                        }
+                    </li>
+                }
+                else
+                {
+                    if (home.LoginPage is not null)
+                    {
+                        <li><a href="@home.LoginPage.Url()">@Icons.Svg("log-in", 16) @Umbraco.GetDictionaryValue("Member.Login")</a></li>
+                    }
+                    if (home.RegisterPage is not null)
+                    {
+                        <li><a href="@home.RegisterPage.Url()">@Umbraco.GetDictionaryValue("Member.Register")</a></li>
+                    }
+                }
+                <li><a href="@otherUrl" hreflang="@otherCulture" lang="@otherCulture[..2]">@Icons.Svg("globe", 16) @Umbraco.GetDictionaryValue("Language.Other")</a></li>
+            </ul>
+        </div>
+    </div>
+    <div class="fc-navbar">
+        <div class="fc-wrap">
+            <a class="fc-brand" href="@home.Url()">
+                <img src="@home.Logo?.Url()" alt="" width="97" height="160">
+                <span>@home.SiteName</span>
+            </a>
+            <button type="button" class="fc-menu-toggle" data-menu-toggle aria-expanded="false" aria-controls="fc-nav" aria-label="@Umbraco.GetDictionaryValue("Common.Menu")">
+                @Icons.Svg("menu", 24, "fc-icon-open")
+                @Icons.Svg("x", 24, "fc-icon-close")
+            </button>
+            <nav id="fc-nav" class="fc-nav" aria-label="@Umbraco.GetDictionaryValue("Common.Menu")">
+                <ul class="fc-menu">
+                    <li><a href="@home.Url()" aria-current="@(IsCurrent(home) ? "page" : null)">@home.Name</a></li>
+                    @foreach (var item in items)
+                    {
+                        <li class="@(IsInPath(item) && !IsCurrent(item) ? "is-active" : null)"><a href="@item.Url()" aria-current="@(IsCurrent(item) ? "page" : null)">@item.Name</a></li>
+                    }
+                </ul>
+            </nav>
+        </div>
+    </div>
+</header>

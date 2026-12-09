@@ -1,0 +1,102 @@
+# Every push to main: build, upload one artifact to Umbraco Cloud, deploy it to dev and run the acceptance tests there.
+# The same artifact goes on to live with the "Promote to live" workflow.
+name: Deploy to dev
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+# One deployment at a time; a newer push waits instead of cancelling a running deployment.
+concurrency:
+  group: umbraco-cloud-dev
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+env:
+  # The CLI reads both from the environment; the key is never written to the log.
+  UMBRACO_CLOUD_API_KEY: ${{ secrets.UMBRACO_CLOUD_API_KEY }}
+  UMBRACO_CLOUD_PROJECT_ID: ${{ vars.UMBRACO_CLOUD_PROJECT_ID }}
+  DOTNET_NOLOGO: true
+
+jobs:
+  build:
+    name: Build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+
+      - uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Build
+        run: dotnet build FootballClub.slnx -c Release
+
+  upload:
+    name: Upload artifact
+    if: github.event_name != 'pull_request'
+    needs: build
+    runs-on: ubuntu-latest
+    outputs:
+      artifactId: ${{ steps.upload.outputs.artifactId }}
+    steps:
+      - uses: actions/checkout@v6
+
+      - uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Restore the Umbraco CLI
+        run: dotnet tool restore
+
+      # artifacts create publishes the project, zips and uploads it. "shell: bash" turns on pipefail, so a failed
+      # upload fails the step instead of passing "null" on.
+      - name: Upload
+        id: upload
+        shell: bash
+        run: |
+          artifactId=$(dotnet umbraco cloud artifacts create --project src/FootballClub \
+            --version "${{ github.run_number }}" \
+            --description "${{ github.sha }}" \
+            --no-progress -o json | jq -r .artifactId)
+          echo "artifactId=$artifactId" >> "$GITHUB_OUTPUT"
+          echo "Artifact \`$artifactId\` from \`${GITHUB_SHA::7}\`" >> "$GITHUB_STEP_SUMMARY"
+
+  deploy-dev:
+    name: Deploy to dev
+    needs: upload
+    runs-on: ubuntu-latest
+    environment:
+      name: dev
+      url: ${{ vars.DEV_URL }}
+    steps:
+      - uses: actions/checkout@v6
+
+      - uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Restore the Umbraco CLI
+        run: dotnet tool restore
+
+      # The site doesn't use Umbraco Deploy, so there is no schema to extract (and the step fails on Cloud today).
+      - name: Deploy
+        run: >
+          dotnet umbraco cloud deployments create
+          --artifact-id "${{ needs.upload.outputs.artifactId }}"
+          --environment dev
+          --message "${{ github.event.head_commit.message || github.sha }}"
+          --no-schema-extraction
+          --no-progress
+
+  test-dev:
+    name: Test dev
+    needs: deploy-dev
+    uses: ./.github/workflows/acceptance-tests.yml
+    with:
+      site-url: ${{ vars.DEV_URL }}
+      allow-writes: true

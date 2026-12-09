@@ -1,0 +1,23 @@
+@inherits UmbracoViewPage<Home>
+@using FootballClub.Features.Site
+@{
+    NewsPage? newsPage = Model.FirstChildOfType<NewsPage>();
+    var news = newsPage?.Children<NewsArticle>()?.OrderByDescending(n => n.PublishDate).Take(3).ToList() ?? [];
+}
+@if (news.Count > 0)
+{
+    <section class="fc-section">
+        <div class="fc-wrap" data-reveal>
+            <div class="fc-heading">
+                <h2>@Model.NewsTitle</h2>
+                <a class="fc-more" href="@newsPage!.Url()">@Umbraco.GetDictionaryValue("Common.ViewAll") @Icons.Svg("arrow-right", 18)</a>
+            </div>
+            <div class="fc-news">
+                @foreach (NewsArticle article in news)
+                {
+                    @await Html.PartialAsync("Site/NewsCard", article)
+                }
+            </div>
+        </div>
+    </section>
+}

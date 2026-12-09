@@ -1,0 +1,23 @@
+﻿@inherits UmbracoViewPage<ResultsPage>
+@{
+    Layout = "master.cshtml";
+    var played = (Model.MatchesSource?.Children<Match>() ?? []).Played().ToList();
+}
+<section class="fc-section">
+    <div class="fc-wrap">
+        @if (!string.IsNullOrWhiteSpace(Model.Intro))
+        {
+            <p class="fc-lead">@Model.Intro</p>
+        }
+        @if (played.Count == 0)
+        {
+            <p class="fc-notice">@Umbraco.GetDictionaryValue("Match.NoResults")</p>
+        }
+        <div class="fc-results">
+            @foreach (Match match in played)
+            {
+                @await Html.PartialAsync("Match/ResultBox", match)
+            }
+        </div>
+    </div>
+</section>

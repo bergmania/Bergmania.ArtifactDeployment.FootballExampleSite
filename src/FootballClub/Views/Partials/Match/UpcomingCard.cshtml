@@ -1,0 +1,30 @@
+@inherits UmbracoViewPage<Match>
+@using FootballClub.Features.Site
+@{
+    Match m = Model;
+}
+<article class="fc-fixture">
+    <time class="fc-date" datetime="@m.KickOff.ToString("s", System.Globalization.CultureInfo.InvariantCulture)">
+        <strong>@m.KickOff.Day</strong>
+        <span>@m.KickOff.ToString("MMM")</span>
+    </time>
+    <div>
+        <h3 class="fc-fixture__teams">
+            <span><img class="fc-crest fc-crest--sm" src="@m.HomeTeam.LogoUrl(small: true)" alt="">@m.HomeTeam?.Name</span>
+            <span class="fc-versus__vs">@Umbraco.GetDictionaryValue("Match.Versus")</span>
+            <span><img class="fc-crest fc-crest--sm" src="@m.AwayTeam.LogoUrl(small: true)" alt="">@m.AwayTeam?.Name</span>
+        </h3>
+        <div class="fc-fixture__meta">
+            <span>@Icons.Svg("clock", 16) @m.KickOff.ToString("t")</span>
+            <span>@Icons.Svg("map-pin", 16) @m.Venue</span>
+            <span>@Icons.Svg("trophy", 16) @m.Competition</span>
+        </div>
+    </div>
+    <div class="fc-fixture__actions">
+        <a class="fc-btn fc-btn--quiet" href="@m.Url()">@Umbraco.GetDictionaryValue("Common.ReadMore")</a>
+        @if (m.TicketLink is { } tickets)
+        {
+            <a class="fc-btn" href="@tickets.Url" target="@tickets.Target">@tickets.Name</a>
+        }
+    </div>
+</article>

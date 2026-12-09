@@ -1,0 +1,61 @@
+using System.Net;
+using System.Text.RegularExpressions;
+using FootballClub.AcceptanceTests.Infrastructure;
+
+namespace FootballClub.AcceptanceTests.Pages;
+
+public sealed partial class StaticAssetTests
+{
+    [Test]
+    public async Task Get_Home_ReferencesOwnAssetsWithCacheBuster(CancellationToken cancellationToken)
+    {
+        (_, string body) = await Http.GetAsync("/", cancellationToken);
+
+        string[] assets = AssetRegex().Matches(body).Select(m => m.Groups[1].Value).ToArray();
+
+        await Assert.That(assets).Contains(a => a.StartsWith("/assets/css/club.css?v=", StringComparison.Ordinal));
+        await Assert.That(assets).Contains(a => a.StartsWith("/assets/js/club.js?v=", StringComparison.Ordinal));
+        await Assert.That(assets).All(a => a.Contains("?v=", StringComparison.Ordinal));
+    }
+
+    [Test]
+    public async Task Get_VersionedAsset_IsCachedForAYear(CancellationToken cancellationToken)
+    {
+        (_, string body) = await Http.GetAsync("/", cancellationToken);
+        string css = AssetRegex().Matches(body).Select(m => m.Groups[1].Value).First(a => a.StartsWith("/assets/css/club.css", StringComparison.Ordinal));
+
+        (HttpResponseMessage response, _) = await Http.GetAsync(WebUtility.HtmlDecode(css), cancellationToken);
+
+        await Assert.That(response.StatusCode).IsEqualTo(HttpStatusCode.OK);
+        await Assert.That(response.Headers.CacheControl?.ToString()).IsEqualTo("public, max-age=31536000, immutable");
+    }
+
+    [Test]
+    public async Task Get_UnversionedAsset_IsCachedForAnHour(CancellationToken cancellationToken)
+    {
+        (HttpResponseMessage response, _) = await Http.GetAsync("/assets/js/club.js", cancellationToken);
+
+        await Assert.That(response.StatusCode).IsEqualTo(HttpStatusCode.OK);
+        await Assert.That(response.Headers.CacheControl?.ToString()).IsEqualTo("public, max-age=3600");
+    }
+
+    [Test]
+    public async Task Get_Home_AllLocalImagesLoad(CancellationToken cancellationToken)
+    {
+        (_, string body) = await Http.GetAsync("/", cancellationToken);
+        string[] images = ImageRegex().Matches(body).Select(m => WebUtility.HtmlDecode(m.Groups[1].Value)).Distinct().ToArray();
+
+        await Assert.That(images).IsNotEmpty();
+        foreach (string image in images)
+        {
+            (HttpResponseMessage response, _) = await Http.GetAsync(image, cancellationToken);
+            await Assert.That(response.StatusCode).IsEqualTo(HttpStatusCode.OK).Because(image);
+        }
+    }
+
+    [GeneratedRegex("(?:href|src)=\"(/assets/[^\"]+)\"")]
+    private static partial Regex AssetRegex();
+
+    [GeneratedRegex("src=\"(/media/[^\"]+)\"")]
+    private static partial Regex ImageRegex();
+}

@@ -1,0 +1,22 @@
+@inherits UmbracoViewPage<Home>
+@using FootballClub.Features.Site
+@{
+    var stats = Model.Statistics?.Select(b => b.Content).OfType<Statistic>().ToList() ?? [];
+}
+@if (stats.Count > 0)
+{
+    <section class="fc-section fc-section--dark">
+        <div class="fc-wrap">
+            <ul class="fc-stats">
+                @for (int i = 0; i < stats.Count; i++)
+                {
+                    <li class="fc-stat" data-reveal>
+                        @Icons.Svg(Icons.Statistics[i % Icons.Statistics.Count], 32)
+                        <strong data-count="@stats[i].Number">@stats[i].Number</strong>
+                        <span>@stats[i].Label</span>
+                    </li>
+                }
+            </ul>
+        </div>
+    </section>
+}

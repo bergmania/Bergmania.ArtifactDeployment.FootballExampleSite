@@ -1,0 +1,170 @@
+# Takes an artifact that passed on dev to live, after a manual approval on the "live" GitHub environment.
+#   slot:   deploy to live's deployment slot, run the acceptance tests against the slot, then swap if they pass
+#           and reject if they fail. Live keeps serving the old version until the swap.
+#   direct: deploy straight to live, for releases where the old and new code can't run side by side on the
+#           same database (breaking schema or content changes), then run the read-only tests against live.
+name: Promote to live
+
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: slot (test before swap) or direct (breaking changes)
+        required: true
+        type: choice
+        options: [slot, direct]
+        default: slot
+      artifact-id:
+        description: Artifact to promote. Leave empty for the one last deployed to dev.
+        required: false
+        type: string
+
+concurrency:
+  group: umbraco-cloud-live
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+env:
+  UMBRACO_CLOUD_API_KEY: ${{ secrets.UMBRACO_CLOUD_API_KEY }}
+  UMBRACO_CLOUD_PROJECT_ID: ${{ vars.UMBRACO_CLOUD_PROJECT_ID }}
+  DOTNET_NOLOGO: true
+
+jobs:
+  resolve:
+    name: Resolve artifact
+    runs-on: ubuntu-latest
+    outputs:
+      artifactId: ${{ steps.resolve.outputs.artifactId }}
+      sha: ${{ steps.resolve.outputs.sha }}
+    steps:
+      - uses: actions/checkout@v6
+
+      - uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Restore the Umbraco CLI
+        run: dotnet tool restore
+
+      - name: Resolve
+        id: resolve
+        shell: bash
+        env:
+          REQUESTED: ${{ inputs.artifact-id }}
+        run: |
+          artifactId="$REQUESTED"
+          if [ -z "$artifactId" ]; then
+            artifactId=$(dotnet umbraco cloud environments list -o json | jq -r '.environments[] | select(.alias == "dev") | .lastCicdDeployment.artifactId')
+          fi
+          if ! [[ "$artifactId" =~ ^[0-9a-fA-F-]{36}$ ]]; then
+            echo "No valid artifact ID: '$artifactId'"; exit 1
+          fi
+          # The artifact's description is the commit it was built from, so the tests match the code.
+          sha=$(dotnet umbraco cloud artifacts show --artifact-id "$artifactId" -o json 2>/dev/null | jq -r '.description // empty' || true)
+          [[ "$sha" =~ ^[0-9a-f]{40}$ ]] || sha="$GITHUB_SHA"
+          echo "artifactId=$artifactId" >> "$GITHUB_OUTPUT"
+          echo "sha=$sha" >> "$GITHUB_OUTPUT"
+          echo "Promoting artifact \`$artifactId\` (commit \`${sha::7}\`) with mode **${{ inputs.mode }}**" >> "$GITHUB_STEP_SUMMARY"
+
+  deploy:
+    name: Deploy to live (${{ inputs.mode }})
+    needs: resolve
+    runs-on: ubuntu-latest
+    # The manual guard: add required reviewers to this GitHub environment.
+    environment:
+      name: live
+      url: ${{ inputs.mode == 'slot' && vars.LIVE_SLOT_URL || vars.LIVE_URL }}
+    outputs:
+      deploymentId: ${{ steps.deploy.outputs.deploymentId }}
+    steps:
+      - uses: actions/checkout@v6
+
+      - uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Restore the Umbraco CLI
+        run: dotnet tool restore
+
+      - name: Deploy
+        id: deploy
+        shell: bash
+        run: |
+          slot=""
+          [ "${{ inputs.mode }}" = "slot" ] && slot="--slot"
+          deploymentId=$(dotnet umbraco cloud deployments create \
+            --artifact-id "${{ needs.resolve.outputs.artifactId }}" \
+            --environment live $slot \
+            --message "Promote ${{ needs.resolve.outputs.artifactId }} (${{ inputs.mode }})" \
+            --no-schema-extraction \
+            --no-progress -o json | jq -r .deploymentId)
+          echo "deploymentId=$deploymentId" >> "$GITHUB_OUTPUT"
+
+  test-slot:
+    name: Test the slot
+    if: inputs.mode == 'slot'
+    needs: [resolve, deploy]
+    uses: ./.github/workflows/acceptance-tests.yml
+    with:
+      site-url: ${{ vars.LIVE_SLOT_URL }}
+      # The slot shares live's database and media: never create data there.
+      allow-writes: false
+      ref: ${{ needs.resolve.outputs.sha }}
+
+  swap:
+    name: Swap slot into live
+    if: inputs.mode == 'slot' && needs.test-slot.result == 'success'
+    needs: [deploy, test-slot]
+    runs-on: ubuntu-latest
+    environment:
+      name: live
+      url: ${{ vars.LIVE_URL }}
+    steps:
+      - uses: actions/checkout@v6
+
+      - uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Restore the Umbraco CLI
+        run: dotnet tool restore
+
+      # Only swap the deployment that was tested.
+      - name: Swap
+        run: >
+          dotnet umbraco cloud deployments swap -e live
+          --deployment-id "${{ needs.deploy.outputs.deploymentId }}"
+          --no-progress
+
+  reject:
+    name: Reject the slot
+    if: always() && inputs.mode == 'slot' && needs.deploy.result == 'success' && needs.test-slot.result != 'success'
+    needs: [deploy, test-slot]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+
+      - uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Restore the Umbraco CLI
+        run: dotnet tool restore
+
+      - name: Reject
+        run: >
+          dotnet umbraco cloud deployments reject -e live
+          --deployment-id "${{ needs.deploy.outputs.deploymentId }}"
+          --no-progress
+
+  test-live:
+    name: Test live
+    if: always() && (needs.swap.result == 'success' || (inputs.mode == 'direct' && needs.deploy.result == 'success'))
+    needs: [resolve, deploy, swap]
+    uses: ./.github/workflows/acceptance-tests.yml
+    with:
+      site-url: ${{ vars.LIVE_URL }}
+      allow-writes: false
+      ref: ${{ needs.resolve.outputs.sha }}

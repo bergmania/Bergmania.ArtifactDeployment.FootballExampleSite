@@ -1,0 +1,18 @@
+﻿@inherits UmbracoViewPage<ErrorPage>
+@using FootballClub.Features.Site
+@{
+    Layout = "master.cshtml";
+}
+<section class="fc-section">
+    <div class="fc-wrap fc-error">
+        @if (Model.Image is not null)
+        {
+            <figure><img src="@Model.Image.Url()" alt="" width="335" height="331"></figure>
+        }
+        <div class="fc-prose">
+            <h2>@Model.Heading</h2>
+            @Model.BodyText
+            <a class="fc-btn" href="@Model.Home().Url()">@Icons.Svg("chevron-left", 18) @Umbraco.GetDictionaryValue("Common.BackToHome")</a>
+        </div>
+    </div>
+</section>

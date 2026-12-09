@@ -1,0 +1,19 @@
+﻿@inherits UmbracoViewPage<NewsPage>
+@{
+    Layout = "master.cshtml";
+    var articles = Model.Children<NewsArticle>()?.OrderByDescending(a => a.PublishDate).ToList() ?? [];
+}
+<section class="fc-section">
+    <div class="fc-wrap">
+        @if (!string.IsNullOrWhiteSpace(Model.Intro))
+        {
+            <p class="fc-lead">@Model.Intro</p>
+        }
+        <div class="fc-news">
+            @foreach (NewsArticle article in articles)
+            {
+                @await Html.PartialAsync("Site/NewsCard", article)
+            }
+        </div>
+    </div>
+</section>

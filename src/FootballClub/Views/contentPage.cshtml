@@ -1,0 +1,16 @@
+﻿@inherits UmbracoViewPage<ContentPage>
+@{
+    Layout = "master.cshtml";
+}
+<section class="fc-section">
+    <div class="fc-wrap @(Model.Image is not null ? "fc-split fc-split--aside" : null)">
+        @if (Model.Image is not null)
+        {
+            <figure><img src="@Model.Image.GetCropUrl(width: 960)" alt=""></figure>
+        }
+        <div class="fc-prose">
+            <p class="fc-lead">@Model.Intro</p>
+            @Model.BodyText
+        </div>
+    </div>
+</section>

@@ -1,0 +1,41 @@
+﻿@inherits UmbracoViewPage<Player>
+@inject TimeProvider Time
+@{
+    Layout = "master.cshtml";
+    Home home = Model.Home();
+    string Label(string key) => Umbraco.GetDictionaryValue(key);
+    var facts = new (string Key, object? Value)[]
+    {
+        ("Player.ShirtNumber", Model.ShirtNumber),
+        ("Player.Team", home.OurClub?.Name),
+        ("Player.DateOfBirth", Model.DateOfBirth.ToString(Label("Format.Date"))),
+        ("Player.Age", Model.Age(Time.GetLocalNow())),
+        ("Player.Nationality", Model.Nationality),
+        ("Player.Height", $"{Model.Height} cm"),
+        ("Player.Weight", $"{Model.Weight} kg"),
+        ("Player.Appearances", Model.Appearances),
+        ("Player.Goals", Model.Goals),
+        ("Player.Assists", Model.Assists),
+    };
+}
+<section class="fc-section">
+    <div class="fc-wrap fc-profile">
+        <figure class="fc-profile__image">
+            <img src="@(Model.DetailImage?.GetCropUrl(width: 720) ?? Model.Photo?.Url())" alt="">
+        </figure>
+        <div>
+            <span class="fc-tag">@Model.Position</span>
+            <h2>@Model.Name</h2>
+            <dl class="fc-facts">
+                @foreach (var (key, value) in facts)
+                {
+                    <div><dt>@Label(key)</dt><dd>@value</dd></div>
+                }
+            </dl>
+            <div class="fc-prose">
+                <h3>@Label("Player.Biography")</h3>
+                @Model.Biography
+            </div>
+        </div>
+    </div>
+</section>

@@ -1,0 +1,70 @@
+﻿@inherits UmbracoViewPage<RegisterPage>
+@using Umbraco.Cms.Core.Security
+@using Umbraco.Cms.Web.Website.Controllers
+@using Umbraco.Cms.Web.Website.Models
+@inject IMemberManager MemberManager
+@{
+    Layout = "master.cshtml";
+    Home home = Model.Home();
+    var registerModel = new RegisterModel
+    {
+        MemberTypeAlias = "Member",
+        UsernameIsEmail = true,
+        AutomaticLogIn = true,
+        RedirectUrl = home.MembersPage?.Url() ?? home.Url(),
+    };
+    string Label(string key) => Umbraco.GetDictionaryValue(key);
+}
+<section class="fc-section">
+    <div class="fc-wrap">
+        <div class="fc-member">
+            <div class="fc-panel">
+                    <p class="fc-lead">@Model.Intro</p>
+                    @if (MemberManager.IsLoggedIn())
+                    {
+                        <p>@Label("Member.RegisterSuccess")</p>
+                        if (home.MembersPage is not null)
+                        {
+                            <a class="fc-btn" href="@home.MembersPage.Url()">@home.MembersPage.Name</a>
+                        }
+                    }
+                    else
+                    {
+                        using (Html.BeginUmbracoForm<FootballClub.Features.Members.ClubRegisterController>("HandleRegister", new { redirectUrl = registerModel.RedirectUrl }))
+                        {
+                            <fieldset class="fc-fieldset">
+                                <div asp-validation-summary="ModelOnly" class="fc-validation"></div>
+                                <div class="fc-field">
+                                    <label for="registerModel_Name">@Label("Member.Name")</label>
+                                    <input asp-for="@registerModel.Name" id="registerModel_Name" class="fc-input" autocomplete="name" placeholder="@Label("Member.Name")" />
+                                    <span asp-validation-for="@registerModel.Name" class="fc-validation"></span>
+                                </div>
+                                <div class="fc-field">
+                                    <label for="registerModel_Email">@Label("Member.Email")</label>
+                                    <input asp-for="@registerModel.Email" id="registerModel_Email" class="fc-input" autocomplete="email" placeholder="@Label("Member.Email")" />
+                                    <span asp-validation-for="@registerModel.Email" class="fc-validation"></span>
+                                </div>
+                                <div class="fc-field">
+                                    <label for="registerModel_Password">@Label("Member.Password")</label>
+                                    <input asp-for="@registerModel.Password" id="registerModel_Password" class="fc-input" autocomplete="new-password" placeholder="@Label("Member.Password")" />
+                                    <span asp-validation-for="@registerModel.Password" class="fc-validation"></span>
+                                </div>
+                                <div class="fc-field">
+                                    <label for="registerModel_ConfirmPassword">@Label("Member.ConfirmPassword")</label>
+                                    <input asp-for="@registerModel.ConfirmPassword" id="registerModel_ConfirmPassword" class="fc-input" autocomplete="new-password" placeholder="@Label("Member.ConfirmPassword")" />
+                                    <span asp-validation-for="@registerModel.ConfirmPassword" class="fc-validation"></span>
+                                </div>
+                                <div class="fc-field">
+                                    <button type="submit" class="fc-btn">@Label("Member.Register")</button>
+                                </div>
+                            </fieldset>
+                        }
+                        if (home.LoginPage is not null)
+                        {
+                            <p class="fc-switch">@Label("Member.HaveAccount") <a href="@home.LoginPage.Url()">@Label("Member.Login")</a></p>
+                        }
+                    }
+            </div>
+        </div>
+    </div>
+</section>

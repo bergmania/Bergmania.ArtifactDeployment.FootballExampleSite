@@ -1,0 +1,14 @@
+@inherits UmbracoViewPage<NewsArticle>
+@using FootballClub.Features.Site
+<article class="fc-card">
+    <figure><img src="@Model.Image?.GetCropUrl(width: 800, height: 450)" alt="" width="800" height="450" loading="lazy"></figure>
+    <div class="fc-card__body">
+        <div class="fc-card__meta">
+            <time datetime="@Model.PublishDate.ToString("yyyy-MM-dd")">@Model.PublishDate.ToString(Umbraco.GetDictionaryValue("Format.Date"))</time>
+            <span>@Model.Author</span>
+        </div>
+        <h3><a href="@Model.Url()">@Model.Name</a></h3>
+        <p>@Model.Teaser</p>
+        <span class="fc-more" aria-hidden="true">@Umbraco.GetDictionaryValue("Common.ReadMore") @Icons.Svg("arrow-right", 18)</span>
+    </div>
+</article>

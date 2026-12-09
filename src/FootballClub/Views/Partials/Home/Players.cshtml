@@ -1,0 +1,29 @@
+@inherits UmbracoViewPage<Home>
+@using FootballClub.Features.Site
+@{
+    TeamPage? teamPage = Model.FirstChildOfType<TeamPage>();
+    var players = teamPage?.Children<Player>()?.Where(p => p.IsFeatured).Take(4).ToList() ?? [];
+}
+@if (players.Count > 0)
+{
+    <section class="fc-section">
+        <div class="fc-wrap" data-reveal>
+            <div class="fc-heading">
+                <div>
+                    <p class="fc-kicker">@Model.PlayersTitle</p>
+                    <h2>@Model.PlayersHeading</h2>
+                </div>
+                @if (teamPage is not null)
+                {
+                    <a class="fc-more" href="@teamPage.Url()">@Umbraco.GetDictionaryValue("Common.ViewAll") @Icons.Svg("arrow-right", 18)</a>
+                }
+            </div>
+            <div class="fc-players">
+                @foreach (Player player in players)
+                {
+                    @await Html.PartialAsync("Site/PlayerCard", player)
+                }
+            </div>
+        </div>
+    </section>
+}

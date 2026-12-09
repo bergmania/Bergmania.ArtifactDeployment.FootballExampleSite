@@ -1,0 +1,43 @@
+@inherits UmbracoViewPage<Home>
+@using FootballClub.Features.Site
+@{
+    var rows = Model.LeagueTable?.Select(b => b.Content).OfType<TableRow>().OrderByDescending(r => r.Points).ToList() ?? [];
+}
+@if (rows.Count > 0)
+{
+    <section class="fc-section fc-pattern">
+        <div class="fc-wrap" data-reveal>
+            <div class="fc-heading">
+                <h2>@Model.TableTitle</h2>
+            </div>
+            <div class="fc-tablewrap">
+                <table class="fc-table">
+                    <thead>
+                        <tr>
+                            <th scope="col">#</th>
+                            <th scope="col"></th>
+                            <th scope="col">@Umbraco.GetDictionaryValue("Table.WonShort")</th>
+                            <th scope="col">@Umbraco.GetDictionaryValue("Table.DrawnShort")</th>
+                            <th scope="col">@Umbraco.GetDictionaryValue("Table.LostShort")</th>
+                            <th scope="col">@Umbraco.GetDictionaryValue("Table.PointsShort")</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @for (int i = 0; i < rows.Count; i++)
+                        {
+                            TableRow row = rows[i];
+                            <tr class="@(row.Club?.Key == Model.OurClub?.Key ? "is-us" : null)">
+                                <td>@(i + 1)</td>
+                                <td><span class="fc-table__club"><img class="fc-crest fc-crest--sm" src="@row.Club.LogoUrl(small: true)" alt="">@row.Club?.Name</span></td>
+                                <td>@row.Won</td>
+                                <td>@row.Drawn</td>
+                                <td>@row.Lost</td>
+                                <td>@row.Points</td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </section>
+}

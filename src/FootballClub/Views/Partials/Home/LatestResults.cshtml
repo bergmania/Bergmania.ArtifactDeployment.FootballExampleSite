@@ -1,0 +1,28 @@
+@inherits UmbracoViewPage<Home>
+@using FootballClub.Features.Site
+@{
+    var played = Model.AllMatches().Played().Take(5).ToList();
+    ResultsPage? resultsPage = Model.FirstChildOfType<ResultsPage>();
+}
+@if (played.Count > 0)
+{
+    <section class="fc-section">
+        <div class="fc-wrap" data-reveal>
+            <div class="fc-heading">
+                <div>
+                    <p class="fc-kicker">@Model.LatestResultsTitle</p>
+                </div>
+                @if (resultsPage is not null)
+                {
+                    <a class="fc-more" href="@resultsPage.Url()">@Umbraco.GetDictionaryValue("Common.ViewAll") @Icons.Svg("arrow-right", 18)</a>
+                }
+            </div>
+            <div class="fc-results">
+                @foreach (Match match in played)
+                {
+                    @await Html.PartialAsync("Match/ResultBox", match)
+                }
+            </div>
+        </div>
+    </section>
+}

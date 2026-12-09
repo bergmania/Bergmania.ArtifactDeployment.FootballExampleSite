@@ -1,0 +1,17 @@
+@inherits UmbracoViewPage<Match>
+@using FootballClub.Features.Site
+@{
+    Match m = Model;
+    IPublishedContent? ourClub = m.Home().OurClub;
+    string outcome = m.OutcomeKeyFor(ourClub);
+    string badge = outcome switch { "Match.Win" => "fc-badge--win", "Match.Loss" => "fc-badge--loss", _ => "" };
+}
+<a class="fc-result" href="@m.Url()">
+    <span class="fc-result__team"><img class="fc-crest fc-crest--sm" src="@m.HomeTeam.LogoUrl(small: true)" alt=""><span>@m.HomeTeam?.Name</span></span>
+    <span class="fc-result__score">
+        <strong>@m.HomeScore – @m.AwayScore</strong>
+        <span class="fc-badge @badge">@Umbraco.GetDictionaryValue(outcome)</span>
+    </span>
+    <span class="fc-result__team"><img class="fc-crest fc-crest--sm" src="@m.AwayTeam.LogoUrl(small: true)" alt=""><span>@m.AwayTeam?.Name</span></span>
+    <span class="fc-result__meta"><span>@m.Competition</span><span>@m.KickOff.ToString(Umbraco.GetDictionaryValue("Format.Date"))</span></span>
+</a>

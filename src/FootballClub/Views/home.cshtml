@@ -1,0 +1,16 @@
+﻿@inherits UmbracoViewPage<Home>
+@{
+    Layout = "master.cshtml";
+}
+@section hero {
+    @await Html.PartialAsync("Home/Hero", Model)
+}
+@await Html.PartialAsync("Home/NextMatch", Model)
+@await Html.PartialAsync("Home/About", Model)
+@await Html.PartialAsync("Home/LatestResults", Model)
+@await Html.PartialAsync("Home/Statistics", Model)
+@await Html.PartialAsync("Home/Fixtures", Model)
+@await Html.PartialAsync("Home/Video", Model)
+@await Html.PartialAsync("Home/Players", Model)
+@await Html.PartialAsync("Home/LeagueTable", Model)
+@await Html.PartialAsync("Home/News", Model)

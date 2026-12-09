@@ -1,0 +1,19 @@
+@inherits UmbracoViewPage<Home>
+@using FootballClub.Features.Site
+<section class="fc-section fc-section--paper">
+    <div class="fc-wrap fc-split" data-reveal>
+        @if (Model.AboutImage is not null)
+        {
+            <figure><img src="@Model.AboutImage.GetCropUrl(width: 1140)" alt="" width="570" height="321" loading="lazy"></figure>
+        }
+        <div>
+            <p class="fc-kicker">@Model.AboutTitle</p>
+            <h2>@Model.AboutHeading</h2>
+            <p class="fc-lead">@Model.AboutText</p>
+            @if (Model.AboutLink is { } link)
+            {
+                <a class="fc-btn" href="@link.Url" target="@link.Target">@link.Name @Icons.Svg("arrow-right", 18)</a>
+            }
+        </div>
+    </div>
+</section>

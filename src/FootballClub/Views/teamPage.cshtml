@@ -1,0 +1,19 @@
+﻿@inherits UmbracoViewPage<TeamPage>
+@{
+    Layout = "master.cshtml";
+    var players = Model.Children<Player>()?.OrderBy(p => p.ShirtNumber).ToList() ?? [];
+}
+<section class="fc-section">
+    <div class="fc-wrap">
+        @if (!string.IsNullOrWhiteSpace(Model.Intro))
+        {
+            <p class="fc-lead">@Model.Intro</p>
+        }
+        <div class="fc-players">
+            @foreach (Player player in players)
+            {
+                @await Html.PartialAsync("Site/PlayerCard", player)
+            }
+        </div>
+    </div>
+</section>
