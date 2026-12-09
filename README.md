@@ -42,25 +42,28 @@ The backoffice is at `/umbraco`, with the admin user from `appsettings.Local.jso
 
 ## Deployment pipeline
 
+One workflow, `pipeline.yml`, takes every push to `main` from build to live. Live is never reached without your approval.
+
 ```mermaid
 flowchart LR
     push[Push to main] --> build[Build] --> upload[Upload artifact]
     upload --> dev[Deploy to dev] --> testdev[Tests on dev]
-    testdev -. "Promote to live (manual)" .-> approve{Approval}
-    approve -- slot --> slot[Deploy to live slot] --> testslot[Tests on slot]
-    testslot -- pass --> swap[Swap] --> testlive[Tests on live]
-    testslot -- fail --> reject[Reject]
-    approve -- direct --> live[Deploy to live] --> testlive
+    testdev --> gslot{{Approve live-slot}} --> slot[Deploy to live slot] --> testslot[Tests on slot]
+    testslot -- pass --> gswap{{Approve live}} --> swap[Swap] --> testlive[Tests on live]
+    testslot -- fail --> reject[Reject slot]
+    testdev --> gdirect{{Approve live-direct}} --> live[Deploy to live] --> testlive
 ```
 
-**Deploy to dev** (`deploy-dev.yml`) runs on every push to `main`. It builds the solution, uploads one artifact, deploys it to dev and runs the full test suite there, including the tests that register a member and send the contact form. Pull requests only build.
+After the dev tests pass, the run waits with two boxes in its graph: **Live via slot** and **Live direct**. Click **Review deployments**, approve the way you want and reject the other one. Leave both waiting if the build should stay on dev; a later run doesn't need them.
 
-**Promote to live** (`promote-live.yml`) is started by hand from the Actions tab. It takes the artifact last deployed to dev (or one you name) and asks for approval on the `live` GitHub environment. Pick a mode:
+- **Live via slot**: deploys to live's deployment slot and runs the read-only tests against the slot while live keeps serving the old version. Green tests wait for one more approval, on `live`, before the swap, so you can look at the slot first. Red tests reject the slot, and live is untouched. If you never approve the swap, the slot expires on its own after about two hours.
+- **Live direct**: deploys straight to live. Use it when the old and new code can't run side by side on the same database, for example after a breaking change to document types.
 
-- **slot**: deploys to live's deployment slot and runs the read-only tests against the slot while live keeps serving the old version. Green tests swap the slot into live. Red tests reject it, and live is untouched.
-- **direct**: deploys straight to live. Use it when the old and new code can't run side by side on the same database, for example after a breaking change to document types. The read-only tests run against live afterwards.
+Either way, the read-only tests run against live at the end. Rejecting the unused way marks the run as failed in GitHub; look at the jobs to see what actually happened. Pull requests only build.
 
 The slot shares live's database and media storage, so the tests never create data there. Anything that runs at startup, such as the media file sync, already touches live while the slot boots.
+
+To promote an older artifact, for example to roll back, run **Promote an artifact to live (manual)** (`promote-live.yml`) from the Actions tab with the artifact ID and a mode.
 
 ### Setting up the pipeline
 
@@ -72,7 +75,7 @@ In the GitHub repository settings:
    - `DEV_URL`: for example `https://dev-<project>.<region>.umbraco.io`.
    - `LIVE_URL`: the live URL.
    - `LIVE_SLOT_URL`: the slot's preview URL, for example `https://prewarm-<project>.<region>.umbraco.io`.
-3. **Environments** `dev` and `live`. Add yourself as a required reviewer on `live`. That approval is the manual guard before anything reaches production.
+3. **Environments** `dev`, `live-slot`, `live-direct` and `live`, each limited to the `main` branch. Add yourself as a required reviewer on the three live ones. Those approvals are the manual guard before anything reaches production.
 
 The pipeline deploys with `--no-schema-extraction` because the site doesn't use Umbraco Deploy.
 

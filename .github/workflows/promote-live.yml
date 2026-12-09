@@ -1,9 +1,10 @@
-# Takes an artifact that passed on dev to live, after a manual approval on the "live" GitHub environment.
+# Manual fallback to the Pipeline workflow: promote any earlier artifact to live, for example to roll back,
+# after a manual approval on the "live" GitHub environment.
 #   slot:   deploy to live's deployment slot, run the acceptance tests against the slot, then swap if they pass
 #           and reject if they fail. Live keeps serving the old version until the swap.
 #   direct: deploy straight to live, for releases where the old and new code can't run side by side on the
 #           same database (breaking schema or content changes), then run the read-only tests against live.
-name: Promote to live
+name: Promote an artifact to live (manual)
 
 on:
   workflow_dispatch:
