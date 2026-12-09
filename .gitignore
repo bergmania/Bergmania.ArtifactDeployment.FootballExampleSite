@@ -490,3 +490,6 @@ $RECYCLE.BIN/
 
 # Local Claude Code session settings
 /.claude/
+
+# Probe logs
+*.jsonl

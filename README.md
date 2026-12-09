@@ -98,6 +98,22 @@ SITE_URL=https://localhost:44389 dotnet run --project tests/FootballClub.Accepta
 
 Set `SITE_ALLOW_WRITES=true` to also run the tests that create a member and a contact form entry. Only do that against local or dev.
 
+## Watching a swap for downtime
+
+`tools/probe/swap_probe.py` (Python 3, no packages) requests a URL four times a second and logs who answered each request: status, time, the build (from the stylesheet's cache buster) and the headers that show whether Cloudflare, IIS or the app produced the answer. Answers other than 200 also get every header and the start of the body. Cookie values are never logged.
+
+Start it before the swap and stop it with Ctrl+C a minute after:
+
+```bash
+python3 tools/probe/swap_probe.py run https://berg-artifact.secent01.umbraco.io/ swap.jsonl
+```
+
+```bash
+python3 tools/probe/swap_probe.py analyze swap.jsonl
+```
+
+The analysis shows when the version switched, and for each error who sent it. `server: cloudflare` with a Cloudflare error page means the edge couldn't reach the origin. `x-powered-by: ASP.NET` with an IIS page means the App Service answered. A page from the site itself means the app did. Compare the time of the errors with the version switch to see whether the old or the new build was involved.
+
 ## Regenerating the images
 
 ```bash
