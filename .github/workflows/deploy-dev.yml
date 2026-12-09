@@ -16,10 +16,8 @@ concurrency:
 permissions:
   contents: read
 
+# The Cloud API key is only given to the jobs that call the Umbraco CLI, never to the pull request build.
 env:
-  # The CLI reads both from the environment; the key is never written to the log.
-  UMBRACO_CLOUD_API_KEY: ${{ secrets.UMBRACO_CLOUD_API_KEY }}
-  UMBRACO_CLOUD_PROJECT_ID: ${{ vars.UMBRACO_CLOUD_PROJECT_ID }}
   DOTNET_NOLOGO: true
 
 jobs:
@@ -43,6 +41,9 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       artifactId: ${{ steps.upload.outputs.artifactId }}
+    env:
+      UMBRACO_CLOUD_API_KEY: ${{ secrets.UMBRACO_CLOUD_API_KEY }}
+      UMBRACO_CLOUD_PROJECT_ID: ${{ vars.UMBRACO_CLOUD_PROJECT_ID }}
     steps:
       - uses: actions/checkout@v6
 
@@ -60,8 +61,8 @@ jobs:
         shell: bash
         run: |
           artifactId=$(dotnet umbraco cloud artifacts create --project src/FootballClub \
-            --version "${{ github.run_number }}" \
-            --description "${{ github.sha }}" \
+            --version "$GITHUB_RUN_NUMBER" \
+            --description "$GITHUB_SHA" \
             --no-progress -o json | jq -r .artifactId)
           echo "artifactId=$artifactId" >> "$GITHUB_OUTPUT"
           echo "Artifact \`$artifactId\` from \`${GITHUB_SHA::7}\`" >> "$GITHUB_STEP_SUMMARY"
@@ -73,6 +74,9 @@ jobs:
     environment:
       name: dev
       url: ${{ vars.DEV_URL }}
+    env:
+      UMBRACO_CLOUD_API_KEY: ${{ secrets.UMBRACO_CLOUD_API_KEY }}
+      UMBRACO_CLOUD_PROJECT_ID: ${{ vars.UMBRACO_CLOUD_PROJECT_ID }}
     steps:
       - uses: actions/checkout@v6
 
@@ -84,12 +88,16 @@ jobs:
         run: dotnet tool restore
 
       # The site doesn't use Umbraco Deploy, so there is no schema to extract (and the step fails on Cloud today).
+      # The commit message is user-controlled text: pass it as data, never inline in the script.
       - name: Deploy
+        env:
+          ARTIFACT_ID: ${{ needs.upload.outputs.artifactId }}
+          MESSAGE: ${{ github.event.head_commit.message || github.sha }}
         run: >
           dotnet umbraco cloud deployments create
-          --artifact-id "${{ needs.upload.outputs.artifactId }}"
+          --artifact-id "$ARTIFACT_ID"
           --environment dev
-          --message "${{ github.event.head_commit.message || github.sha }}"
+          --message "$MESSAGE"
           --no-schema-extraction
           --no-progress
 

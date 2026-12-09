@@ -26,9 +26,8 @@ concurrency:
 permissions:
   contents: read
 
+# The Cloud API key is only given to the jobs that call the Umbraco CLI, never to the pull request build.
 env:
-  UMBRACO_CLOUD_API_KEY: ${{ secrets.UMBRACO_CLOUD_API_KEY }}
-  UMBRACO_CLOUD_PROJECT_ID: ${{ vars.UMBRACO_CLOUD_PROJECT_ID }}
   DOTNET_NOLOGO: true
 
 jobs:
@@ -38,6 +37,9 @@ jobs:
     outputs:
       artifactId: ${{ steps.resolve.outputs.artifactId }}
       sha: ${{ steps.resolve.outputs.sha }}
+    env:
+      UMBRACO_CLOUD_API_KEY: ${{ secrets.UMBRACO_CLOUD_API_KEY }}
+      UMBRACO_CLOUD_PROJECT_ID: ${{ vars.UMBRACO_CLOUD_PROJECT_ID }}
     steps:
       - uses: actions/checkout@v6
 
@@ -53,6 +55,7 @@ jobs:
         shell: bash
         env:
           REQUESTED: ${{ inputs.artifact-id }}
+          MODE: ${{ inputs.mode }}
         run: |
           artifactId="$REQUESTED"
           if [ -z "$artifactId" ]; then
@@ -66,7 +69,7 @@ jobs:
           [[ "$sha" =~ ^[0-9a-f]{40}$ ]] || sha="$GITHUB_SHA"
           echo "artifactId=$artifactId" >> "$GITHUB_OUTPUT"
           echo "sha=$sha" >> "$GITHUB_OUTPUT"
-          echo "Promoting artifact \`$artifactId\` (commit \`${sha::7}\`) with mode **${{ inputs.mode }}**" >> "$GITHUB_STEP_SUMMARY"
+          echo "Promoting artifact \`$artifactId\` (commit \`${sha::7}\`) with mode **$MODE**" >> "$GITHUB_STEP_SUMMARY"
 
   deploy:
     name: Deploy to live (${{ inputs.mode }})
@@ -78,6 +81,9 @@ jobs:
       url: ${{ inputs.mode == 'slot' && vars.LIVE_SLOT_URL || vars.LIVE_URL }}
     outputs:
       deploymentId: ${{ steps.deploy.outputs.deploymentId }}
+    env:
+      UMBRACO_CLOUD_API_KEY: ${{ secrets.UMBRACO_CLOUD_API_KEY }}
+      UMBRACO_CLOUD_PROJECT_ID: ${{ vars.UMBRACO_CLOUD_PROJECT_ID }}
     steps:
       - uses: actions/checkout@v6
 
@@ -91,13 +97,16 @@ jobs:
       - name: Deploy
         id: deploy
         shell: bash
+        env:
+          MODE: ${{ inputs.mode }}
+          ARTIFACT_ID: ${{ needs.resolve.outputs.artifactId }}
         run: |
           slot=""
-          [ "${{ inputs.mode }}" = "slot" ] && slot="--slot"
+          [ "$MODE" = "slot" ] && slot="--slot"
           deploymentId=$(dotnet umbraco cloud deployments create \
-            --artifact-id "${{ needs.resolve.outputs.artifactId }}" \
+            --artifact-id "$ARTIFACT_ID" \
             --environment live $slot \
-            --message "Promote ${{ needs.resolve.outputs.artifactId }} (${{ inputs.mode }})" \
+            --message "Promote $ARTIFACT_ID ($MODE)" \
             --no-schema-extraction \
             --no-progress -o json | jq -r .deploymentId)
           echo "deploymentId=$deploymentId" >> "$GITHUB_OUTPUT"
@@ -121,6 +130,9 @@ jobs:
     environment:
       name: live
       url: ${{ vars.LIVE_URL }}
+    env:
+      UMBRACO_CLOUD_API_KEY: ${{ secrets.UMBRACO_CLOUD_API_KEY }}
+      UMBRACO_CLOUD_PROJECT_ID: ${{ vars.UMBRACO_CLOUD_PROJECT_ID }}
     steps:
       - uses: actions/checkout@v6
 
@@ -133,9 +145,11 @@ jobs:
 
       # Only swap the deployment that was tested.
       - name: Swap
+        env:
+          DEPLOYMENT_ID: ${{ needs.deploy.outputs.deploymentId }}
         run: >
           dotnet umbraco cloud deployments swap -e live
-          --deployment-id "${{ needs.deploy.outputs.deploymentId }}"
+          --deployment-id "$DEPLOYMENT_ID"
           --no-progress
 
   reject:
@@ -143,6 +157,9 @@ jobs:
     if: always() && inputs.mode == 'slot' && needs.deploy.result == 'success' && needs.test-slot.result != 'success'
     needs: [deploy, test-slot]
     runs-on: ubuntu-latest
+    env:
+      UMBRACO_CLOUD_API_KEY: ${{ secrets.UMBRACO_CLOUD_API_KEY }}
+      UMBRACO_CLOUD_PROJECT_ID: ${{ vars.UMBRACO_CLOUD_PROJECT_ID }}
     steps:
       - uses: actions/checkout@v6
 
@@ -154,9 +171,11 @@ jobs:
         run: dotnet tool restore
 
       - name: Reject
+        env:
+          DEPLOYMENT_ID: ${{ needs.deploy.outputs.deploymentId }}
         run: >
           dotnet umbraco cloud deployments reject -e live
-          --deployment-id "${{ needs.deploy.outputs.deploymentId }}"
+          --deployment-id "$DEPLOYMENT_ID"
           --no-progress
 
   test-live:
