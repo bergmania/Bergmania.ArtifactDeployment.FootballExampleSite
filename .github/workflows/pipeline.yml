@@ -2,7 +2,8 @@
 # on to live, after a manual approval in the run's graph ("Review deployments"):
 #   live-slot:   deploy to live's deployment slot and test the slot while live keeps serving the old version.
 #                Green tests wait for one more approval on "live" to swap; red tests reject the slot.
-#   live-direct: deploy straight to live, for breaking changes where old and new code can't share the database.
+#   live-direct-with-downtime: deploy straight to live after a 15 second countdown, for breaking changes where old
+#                and new code can't share the database. Live is down while it restarts.
 # Approve the way you want and reject the other one. Leave both waiting to keep the build on dev only.
 name: Pipeline
 
@@ -216,12 +217,13 @@ jobs:
 
   # ---- Live directly -----------------------------------------------------------------------------------------------
 
+  # The environment name is what the approval dialog shows, so it says what approving costs.
   deploy-live-direct:
-    name: Live direct
+    name: Live direct (downtime)
     needs: [upload, test-dev]
     runs-on: ubuntu-latest
     environment:
-      name: live-direct
+      name: live-direct-with-downtime
       url: ${{ vars.LIVE_URL }}
     concurrency:
       group: umbraco-cloud-live
@@ -238,6 +240,12 @@ jobs:
 
       - name: Restore the Umbraco CLI
         run: dotnet tool restore
+
+      # A last chance to cancel the run after approving the wrong way.
+      - name: Last chance to cancel (15 s)
+        run: |
+          echo "::warning title=Live goes down::Deploying straight to live in 15 seconds. Live is unavailable while it restarts. Cancel the run now to stop."
+          for i in $(seq 15 -1 1); do echo "Deploying to live in $i s"; sleep 1; done
 
       - name: Deploy to live
         env:
