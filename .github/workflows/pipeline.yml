@@ -166,6 +166,8 @@ jobs:
     name: Swap slot into live
     needs: [deploy-live-slot, test-live-slot]
     runs-on: ubuntu-latest
+    outputs:
+      previousArtifactId: ${{ steps.previous.outputs.artifactId }}
     environment:
       name: live
       url: ${{ vars.LIVE_URL }}
@@ -181,6 +183,15 @@ jobs:
 
       - name: Restore the Umbraco CLI
         run: dotnet tool restore
+
+      # Rollback target if live fails its tests afterwards.
+      - name: Remember what live runs now
+        id: previous
+        shell: bash
+        run: |
+          previous=$(dotnet umbraco cloud environments list -o json | jq -r '.environments[] | select(.alias == "live") | .lastCicdDeployment.artifactId // empty')
+          echo "artifactId=$previous" >> "$GITHUB_OUTPUT"
+          echo "Live ran artifact \`${previous:-unknown}\` before this deployment" >> "$GITHUB_STEP_SUMMARY"
 
       # Only swap the deployment that was tested.
       - name: Swap
@@ -218,6 +229,8 @@ jobs:
     name: Live direct (downtime)
     needs: [upload, test-dev]
     runs-on: ubuntu-latest
+    outputs:
+      previousArtifactId: ${{ steps.previous.outputs.artifactId }}
     environment:
       name: live-direct-with-downtime
       url: ${{ vars.LIVE_URL }}
@@ -240,6 +253,15 @@ jobs:
           echo "::warning title=Live goes down::Deploying straight to live in 15 seconds. Live is unavailable while it restarts. Cancel the run now to stop."
           for i in $(seq 15 -1 1); do echo "Deploying to live in $i s"; sleep 1; done
 
+      # Rollback target if live fails its tests afterwards.
+      - name: Remember what live runs now
+        id: previous
+        shell: bash
+        run: |
+          previous=$(dotnet umbraco cloud environments list -o json | jq -r '.environments[] | select(.alias == "live") | .lastCicdDeployment.artifactId // empty')
+          echo "artifactId=$previous" >> "$GITHUB_OUTPUT"
+          echo "Live ran artifact \`${previous:-unknown}\` before this deployment" >> "$GITHUB_STEP_SUMMARY"
+
       - name: Deploy to live
         env:
           ARTIFACT_ID: ${{ needs.upload.outputs.artifactId }}
@@ -261,3 +283,31 @@ jobs:
     with:
       site-url: ${{ vars.LIVE_URL }}
       allow-writes: false
+
+  # ---- Rollback ----------------------------------------------------------------------------------------------------
+
+  # Live failed its tests: approve "live-rollback" to start "Promote an artifact to live (manual)" with the artifact
+  # live ran before, through the slot (no downtime). That run asks for its own approvals before it touches live.
+  rollback:
+    name: Roll back live
+    if: always() && needs.test-live.result == 'failure'
+    needs: [swap, deploy-live-direct, test-live]
+    runs-on: ubuntu-latest
+    environment:
+      name: live-rollback
+      url: ${{ github.server_url }}/${{ github.repository }}/actions/workflows/promote-live.yml
+    permissions:
+      actions: write
+    steps:
+      - name: Start the rollback
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PREVIOUS: ${{ needs.swap.outputs.previousArtifactId || needs.deploy-live-direct.outputs.previousArtifactId }}
+        run: |
+          if ! [[ "$PREVIOUS" =~ ^[0-9a-fA-F-]{36}$ ]]; then
+            echo "::error::No earlier live artifact recorded ('$PREVIOUS'). Roll back by hand with 'Promote an artifact to live (manual)'."
+            exit 1
+          fi
+          gh workflow run promote-live.yml -R "$GITHUB_REPOSITORY" --ref main -f mode=slot -f artifact-id="$PREVIOUS"
+          echo "Started a rollback to artifact \`$PREVIOUS\` through the slot. Approve it in the new 'Promote an artifact to live (manual)' run." >> "$GITHUB_STEP_SUMMARY"

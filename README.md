@@ -52,6 +52,7 @@ flowchart LR
     testslot -- pass --> gswap{{Approve live}} --> swap[Swap] --> testlive[Tests on live]
     testslot -- fail --> reject[Reject slot]
     testdev --> gdirect{{Approve live-direct-with-downtime}} --> wait[15 s to cancel] --> live[Deploy to live] --> testlive
+    testlive -- fail --> grollback{{Approve live-rollback}} --> rollback[New run: previous artifact via slot]
 ```
 
 After the dev tests pass, the run waits with two boxes in its graph: **Live via slot** and **Live direct (downtime)**. Click **Review deployments**, approve the way you want and reject the other one. Leave both waiting if the build should stay on dev; a later run doesn't need them.
@@ -59,7 +60,7 @@ After the dev tests pass, the run waits with two boxes in its graph: **Live via 
 - **Live via slot**: deploys to live's deployment slot and runs the read-only tests against the slot while live keeps serving the old version. Green tests wait for one more approval, on `live`, before the swap, so you can look at the slot first. Red tests reject the slot, and live is untouched. If you never approve the swap, the slot expires on its own after about two hours.
 - **Live direct (downtime)**: counts down 15 seconds, so you can still cancel the run, then deploys straight to live, which is unavailable while it restarts. Use it when the old and new code can't run side by side on the same database, for example after a breaking change to document types.
 
-Either way, the read-only tests run against live at the end. Rejecting the unused way marks the run as failed in GitHub; look at the jobs to see what actually happened. Pull requests only build.
+Either way, the read-only tests run against live at the end. If they fail, a **Roll back live** box waits for approval on `live-rollback`. Approving it starts **Promote an artifact to live (manual)** with the artifact live ran before, through the slot, so the rollback has no downtime. That new run asks for its own approvals and tests the old version on the slot before it swaps back. Rejecting the unused way marks the run as failed in GitHub; look at the jobs to see what actually happened. Pull requests only build.
 
 The slot shares live's database and media storage, so the tests never create data there. Anything that runs at startup, such as the media file sync, already touches live while the slot boots.
 
@@ -75,7 +76,7 @@ In the GitHub repository settings:
    - `DEV_URL`: for example `https://dev-<project>.<region>.umbraco.io`.
    - `LIVE_URL`: the live URL.
    - `LIVE_SLOT_URL`: the slot's preview URL, for example `https://prewarm-<project>.<region>.umbraco.io`.
-3. **Environments** `dev`, `live-slot`, `live-direct-with-downtime` and `live`, each limited to the `main` branch. Add yourself as a required reviewer on the three live ones. Those approvals are the manual guard before anything reaches production.
+3. **Environments** `dev`, `live-slot`, `live-direct-with-downtime`, `live` and `live-rollback`, each limited to the `main` branch. Add yourself as a required reviewer on the four live ones. Those approvals are the manual guard before anything reaches production.
 
 The pipeline deploys with `--no-schema-extraction` because the site doesn't use Umbraco Deploy.
 
