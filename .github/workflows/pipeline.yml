@@ -5,6 +5,8 @@
 #   live-direct-with-downtime: deploy straight to live after a 15 second countdown, for breaking changes where old
 #                and new code can't share the database. Live is down while it restarts.
 # Approve the way you want and reject the other one. Leave both waiting to keep the build on dev only.
+# The live jobs have no concurrency group on purpose: a job waiting for approval holds its group, so a waiting
+# "Live direct" would block the swap. The approvals already keep live deployments from overlapping.
 name: Pipeline
 
 on:
@@ -122,9 +124,6 @@ jobs:
     environment:
       name: live-slot
       url: ${{ vars.LIVE_SLOT_URL }}
-    concurrency:
-      group: umbraco-cloud-live
-      cancel-in-progress: false
     outputs:
       deploymentId: ${{ steps.deploy.outputs.deploymentId }}
     env:
@@ -170,9 +169,6 @@ jobs:
     environment:
       name: live
       url: ${{ vars.LIVE_URL }}
-    concurrency:
-      group: umbraco-cloud-live
-      cancel-in-progress: false
     env:
       UMBRACO_CLOUD_API_KEY: ${{ secrets.UMBRACO_CLOUD_API_KEY }}
       UMBRACO_CLOUD_PROJECT_ID: ${{ vars.UMBRACO_CLOUD_PROJECT_ID }}
@@ -225,9 +221,6 @@ jobs:
     environment:
       name: live-direct-with-downtime
       url: ${{ vars.LIVE_URL }}
-    concurrency:
-      group: umbraco-cloud-live
-      cancel-in-progress: false
     env:
       UMBRACO_CLOUD_API_KEY: ${{ secrets.UMBRACO_CLOUD_API_KEY }}
       UMBRACO_CLOUD_PROJECT_ID: ${{ vars.UMBRACO_CLOUD_PROJECT_ID }}
