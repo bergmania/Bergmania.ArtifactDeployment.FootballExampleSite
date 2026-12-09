@@ -5,6 +5,9 @@ namespace FootballClub.AcceptanceTests.Members;
 
 public sealed class MemberJourneyTests : SitePageTest
 {
+    // Creating a member hashes the password and signs in, which can take several seconds on a site that just booted.
+    private static readonly PageWaitForURLOptions SlowServerRoundTrip = new() { Timeout = 30_000 };
+
     /// <summary>
     /// A wrong password must reach the server (the form is not blocked client side) and keep the visitor out.
     /// </summary>
@@ -37,6 +40,7 @@ public sealed class MemberJourneyTests : SitePageTest
         await Page.Locator("#registerModel_Password").FillAsync(password);
         await Page.Locator("#registerModel_ConfirmPassword").FillAsync(password);
         await Page.Locator(".fc-panel form [type=submit]").ClickAsync();
+        await Page.WaitForURLAsync(new System.Text.RegularExpressions.Regex("/medlemsomraade/$"), SlowServerRoundTrip);
         await Expect(Page.Locator(".fc-notice")).ToBeVisibleAsync();
 
         await Page.Locator(".fc-utility form button").ClickAsync();
@@ -47,7 +51,7 @@ public sealed class MemberJourneyTests : SitePageTest
         await Page.Locator("#loginModel_Password").FillAsync(password);
         await Page.Locator(".fc-panel form [type=submit]").ClickAsync();
 
-        await Expect(Page).ToHaveURLAsync(new System.Text.RegularExpressions.Regex("/medlemsomraade/$"));
+        await Page.WaitForURLAsync(new System.Text.RegularExpressions.Regex("/medlemsomraade/$"), SlowServerRoundTrip);
         await Expect(Page.Locator(".fc-notice")).ToBeVisibleAsync();
     }
 }
