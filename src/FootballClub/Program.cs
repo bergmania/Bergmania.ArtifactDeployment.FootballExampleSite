@@ -27,6 +27,8 @@ app.UseUmbraco()
     {
         u.UseBackOffice();
         u.UseWebsite();
+        // After authentication, so the backoffice and Umbraco ID sign-in still work on an address without a club.
+        u.AppBuilder.UseMiddleware<FootballClub.Features.SetupGuide.SetupGuideMiddleware>();
     })
     .WithEndpoints(u =>
     {

@@ -5,9 +5,19 @@ on:
   workflow_call:
     inputs:
       site-url:
-        description: The site under test, for example https://dev-berg-artifact.secent01.umbraco.io
+        description: A club under test, on one of its own hostnames. Every club is equal, so any of them will do.
         required: true
         type: string
+      no-club-url:
+        description: An address of the same install that no club has, such as the environment's Cloud hostname. It must show the setup guide.
+        required: false
+        type: string
+        default: ''
+      smoke:
+        description: Only check that the site is up through the setup guide on no-club-url. For the live slot, which only answers on its Cloud hostname.
+        required: false
+        type: boolean
+        default: false
       allow-writes:
         description: Run the tests that create a member and a contact form entry. Never true against live or its slot.
         required: false
@@ -42,6 +52,12 @@ jobs:
       - name: Install Chromium for Playwright
         run: pwsh tests/FootballClub.AcceptanceTests/bin/Release/net10.0/playwright.ps1 install --with-deps chromium
 
+      - name: Check the addresses
+        run: |
+          if [ -z "${{ inputs.site-url }}" ]; then
+            echo "No club address to test. Set the repository variable for this environment's club hostname (see the README)."; exit 1
+          fi
+
       # A deployment can report done a little before the site answers; wait for the home page first.
       - name: Wait for the site
         run: |
@@ -55,10 +71,12 @@ jobs:
       - name: Run the tests
         env:
           SITE_URL: ${{ inputs.site-url }}
+          NO_CLUB_SITE_URL: ${{ inputs.no-club-url }}
           SITE_ALLOW_WRITES: ${{ inputs.allow-writes }}
         run: >
           dotnet run --project tests/FootballClub.AcceptanceTests -c Release --no-build --
           --report-trx --results-directory ${{ github.workspace }}/test-results
+          ${{ inputs.smoke && '--treenode-filter "/*/*/SetupGuideTests/*"' || '' }}
 
       - name: Upload test results
         if: always()

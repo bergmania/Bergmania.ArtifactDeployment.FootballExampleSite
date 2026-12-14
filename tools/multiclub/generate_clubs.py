@@ -1,9 +1,10 @@
 """Generate extra clubs for the multi-club demo as uSync files.
 
-Each generated club is a clone of the Havnebyen FC site (the "Forside" content tree): its own root node with
+Each generated club is a clone of the Havnebyen FC site (its "Havnebyen FC" content tree): its own root node with
 its own hostnames, colors and crest, its own entry under "Klubber" so match results count for it, and the same
-document types and templates. The club also gets its own media folder with a copy of every image the site uses
-(each with its own file, so deleting one club's media never removes another club's file). The opponent clubs
+document types and templates. The club also gets its own media folder with a copy of every image in Havnebyen's
+(each with its own file, so deleting one club's media never removes another club's file). Havnebyen is set up
+exactly like a generated club, so no club is special. The opponent clubs
 under "Klubber" and their crests in the "Clubs" media folder stay shared.
 
 Every key is derived from the club number and the original key (UUID v5), so running the script again gives
@@ -38,9 +39,9 @@ from generate_media import CHALK, Club as CrestClub, crest  # noqa: E402
 NAMESPACE = uuid.UUID("6f1c7f0e-5b8e-4d3a-9b8a-2a1f0c5d7e11")
 PREFIX = "club-"  # every generated file name starts with this, so reruns can clean up
 
-HOME_KEY = "f1d69048-6823-48db-bcfa-ad0f9dc80c9b"  # Forside, the Havnebyen FC root
+HOME_KEY = "f1d69048-6823-48db-bcfa-ad0f9dc80c9b"  # the Havnebyen FC root node
+HOME_ALIAS = "HavnebyenFC"
 OWN_CLUB_KEY = "67584806-215d-4169-a5af-43dbc766bada"  # Klubber/Havnebyen FC
-CLUB_MEDIA_FOLDER_KEY = "e19f4814-d3eb-4a32-8fa9-87bbb824c963"  # media folder "Clubs", shared opponent crests
 HOME_LOGO_MEDIA_KEYS = ("48409dbb-1095-44e6-9907-cd9b138826af", "143bc92d-b2dd-4d85-9d87-e5a110ab850c")
 EMPTY_KEY = "00000000-0000-0000-0000-000000000000"
 
@@ -110,9 +111,9 @@ def read_content() -> dict[str, tuple[Path, str, str]]:
     """Returns key -> (file, parent key, text) for every content item uSync has."""
     items = {}
     for file in sorted((USYNC / "Content").glob("*.config")):
-        if file.name.startswith(PREFIX):
-            continue
         text = file.read_text(encoding="utf-8-sig")
+        if file.name.startswith(PREFIX) or "<Empty " in text:  # uSync delete markers hold no item
+            continue
         key = re.search(r'<Content Key="([^"]+)"', text).group(1).lower()
         parent = re.search(r'<Parent Key="([^"]+)"', text).group(1).lower()
         items[key] = (file, parent, text)
@@ -123,24 +124,24 @@ def read_media() -> dict[str, tuple[Path, str, str]]:
     """Returns key -> (file, parent key, text) for every media item uSync has, except generated ones."""
     items = {}
     for file in sorted((USYNC / "Media").glob("*.config")):
-        if file.name.startswith(PREFIX):
-            continue
         text = file.read_text(encoding="utf-8-sig")
+        if file.name.startswith(PREFIX) or "<Empty " in text:  # uSync delete markers hold no item
+            continue
         key = re.search(r'<Media Key="([^"]+)"', text).group(1).lower()
         parent = re.search(r'<Parent Key="([^"]+)"', text).group(1).lower()
         items[key] = (file, parent, text)
     return items
 
 
+HOME_MEDIA_FOLDER_KEY = str(uuid.uuid5(NAMESPACE, f"media-root:{HOME_KEY}"))
+HOME_CREST_KEY = "a1a072ab-4090-49e3-81c5-e5a32c0bd759"
+
+
 def site_media(media: dict[str, tuple[Path, str, str]]) -> list[str]:
-    """The media each club gets a copy of: everything but the shared "Clubs" folder, the home logos (the club's
-    own crest replaces them) and Havnebyen's own media folder. Parents come before their children."""
-    home_folder = str(uuid.uuid5(NAMESPACE, f"media-root:{HOME_KEY}"))
-    skip = set(subtree(media, CLUB_MEDIA_FOLDER_KEY)) | set(HOME_LOGO_MEDIA_KEYS) | set(subtree(media, home_folder))
-    # Empty root folders (such as a club's "(locked)" fallback folder) have nothing to copy.
-    roots = [k for k, (_, parent, _) in media.items()
-             if parent == EMPTY_KEY and k not in skip and len(subtree(media, k)) > 1]
-    return [k for root in roots for k in subtree(media, root) if k not in skip]
+    """The media each club gets a copy of: everything in Havnebyen's media folder except its crest and the home
+    logos (the club's own crest replaces them). Parents come before their children."""
+    skip = {HOME_MEDIA_FOLDER_KEY, HOME_CREST_KEY, *HOME_LOGO_MEDIA_KEYS}
+    return [k for k in subtree(media, HOME_MEDIA_FOLDER_KEY) if k not in skip]
 
 
 def subtree(items: dict[str, tuple[Path, str, str]], root: str) -> list[str]:
@@ -175,19 +176,13 @@ def clone_content(club: GeneratedClub, items, tree: list[str], media_keys: list[
         file, _, text = items[key]
         # Block and media-picker entries carry their own instance keys; give each clone its own.
         text = BLOCK_KEY.sub(lambda m: m.group(1) + club.key("block:" + key + m.group(2)) + m.group(3), text)
-        text = rename(remap(text, mapping), club)
-        text = text.replace("<Path>/Forside", f"<Path>/{club.alias}")
+        text = remap(text, mapping).replace(f"<Path>/{HOME_ALIAS}", f"<Path>/{club.alias}")
+        text = rename(text, club)
         if key == HOME_KEY:
-            text = text.replace('Alias="Forside"', f'Alias="{club.name}"')
-            text = re.sub(r"<NodeName Default=\"Forside\">.*?</NodeName>",
-                          f'<NodeName Default="{club.name}">\n      <Name Culture="da-DK">{club.name}</Name>\n'
-                          f'      <Name Culture="en-US">{club.name}</Name>\n    </NodeName>',
-                          text, flags=re.S)
+            # rename() has already given the root node the club's name.
             text = text.replace("<SortOrder>1</SortOrder>", f"<SortOrder>{10 + club.number}</SortOrder>", 1)
-            text = text.replace("  <Properties>\n",
-                                "  <Properties>\n"
-                                f"    <accentColor>\n      <Value><![CDATA[{club.accent}]]></Value>\n    </accentColor>\n"
-                                f"    <primaryColor>\n      <Value><![CDATA[{club.primary}]]></Value>\n    </primaryColor>\n", 1)
+            text = re.sub(r"(<accentColor>\s*<Value><!\[CDATA\[)[^\]]*", rf"\g<1>{club.accent}", text, count=1)
+            text = re.sub(r"(<primaryColor>\s*<Value><!\[CDATA\[)[^\]]*", rf"\g<1>{club.primary}", text, count=1)
         files[f"Content/{PREFIX}{club.number:03d}-{file.name.replace('havnebyen-fc', club.slug)}"] = text
 
     file, _, text = items[OWN_CLUB_KEY]
@@ -248,13 +243,12 @@ def clone_media(club: GeneratedClub, media, media_keys: list[str], file_dir: Pat
     }
     for key in media_keys:
         file, parent, text = media[key]
-        new_parent = root_key if parent == EMPTY_KEY else club.key(parent)
-        parent_name = club.name if parent == EMPTY_KEY else alias_of(media[parent][2])
+        new_parent = root_key if parent == HOME_MEDIA_FOLDER_KEY else club.key(parent)
+        parent_name = club.name if parent == HOME_MEDIA_FOLDER_KEY else alias_of(media[parent][2])
         text = text.replace(f'<Media Key="{key}"', f'<Media Key="{club.key(key)}"', 1)
         text = re.sub(r'<Parent Key="[^"]*">[^<]*</Parent>', f'<Parent Key="{new_parent}">{parent_name}</Parent>',
                       text, count=1)
-        text = re.sub(r'Level="(\d+)"', lambda m: f'Level="{int(m.group(1)) + 1}"', text, count=1)
-        text = text.replace("<Path>/", f"<Path>/{club.alias}/", 1)
+        text = text.replace(f"<Path>/{HOME_ALIAS}/", f"<Path>/{club.alias}/", 1)
         src = re.search(r'"src":\s*"(/media/[^"]+)"', text)
         if src:
             name = src.group(1).rsplit("/", 1)[1]
@@ -316,7 +310,7 @@ def main() -> None:
             .save(crest_dir / f"{club.slug}.png", optimize=True)
         print(f"{club.number:3d} {club.name:<22} http://{club.slug}.{hosts[0]}/  {club.primary} {club.accent}")
 
-    leftovers = set(tree) | {OWN_CLUB_KEY} | set(media_keys) | set(HOME_LOGO_MEDIA_KEYS)
+    leftovers = set(tree) | {OWN_CLUB_KEY, HOME_MEDIA_FOLDER_KEY, HOME_CREST_KEY} | set(media_keys) | set(HOME_LOGO_MEDIA_KEYS)
     for rel in [*(USYNC / "Content").glob(f"{PREFIX}*.config"), *(USYNC / "Media").glob(f"{PREFIX}*.config")]:
         found = {g.lower() for g in GUID.findall(rel.read_text(encoding="utf-8"))} & leftovers
         if found:

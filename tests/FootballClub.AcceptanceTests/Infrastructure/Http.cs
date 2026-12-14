@@ -17,7 +17,7 @@ public static class Http
     private static HttpClient Create()
     {
         var handler = new SocketsHttpHandler { AllowAutoRedirect = false };
-        if (TestSettings.BaseUrl.IsLoopback)
+        if (TestSettings.IsLocal(TestSettings.BaseUrl))
         {
             // The local dev certificate is self-signed.
             handler.SslOptions.RemoteCertificateValidationCallback = (_, _, _, _) => true;

@@ -1,6 +1,5 @@
 using Umbraco.Cms.Core.Models.PublishedContent;
 using Umbraco.Cms.Core.Routing;
-using Umbraco.Cms.Core.Services.Navigation;
 using Umbraco.Cms.Core.Web;
 using Umbraco.Cms.Web.Common.PublishedModels;
 using Umbraco.Extensions;
@@ -10,9 +9,7 @@ namespace FootballClub.Features.Site;
 /// <summary>
 /// Shows the site's own error page (the first "errorPage" under the matched home node) when no content matches.
 /// </summary>
-internal sealed class ErrorPageContentFinder(
-    IUmbracoContextAccessor umbracoContextAccessor,
-    IDocumentNavigationQueryService navigationQueryService) : IContentLastChanceFinder
+internal sealed class ErrorPageContentFinder(IUmbracoContextAccessor umbracoContextAccessor) : IContentLastChanceFinder
 {
     public Task<bool> TryFindContent(IPublishedRequestBuilder request)
     {
@@ -21,9 +18,8 @@ internal sealed class ErrorPageContentFinder(
             return Task.FromResult(false);
         }
 
-        IPublishedContent? home = request.Domain is { } domain
-            ? context.Content?.GetById(domain.ContentId)
-            : GetFirstRoot(context);
+        // Without a domain there is no club to take the error page from (the setup guide covers that case).
+        IPublishedContent? home = request.Domain is { } domain ? context.Content?.GetById(domain.ContentId) : null;
 
         IPublishedContent? errorPage = home?
             .Children(request.Culture)?
@@ -38,9 +34,4 @@ internal sealed class ErrorPageContentFinder(
         request.SetPublishedContent(errorPage);
         return Task.FromResult(true);
     }
-
-    private IPublishedContent? GetFirstRoot(IUmbracoContext context) =>
-        navigationQueryService.TryGetRootKeys(out IEnumerable<Guid> rootKeys)
-            ? rootKeys.Select(key => context.Content?.GetById(key)).FirstOrDefault(c => c is Home)
-            : null;
 }

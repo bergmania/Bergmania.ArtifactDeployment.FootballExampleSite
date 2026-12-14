@@ -25,9 +25,9 @@ You need the .NET 10 SDK.
    dotnet run --project src/FootballClub --launch-profile Umbraco.Web.UI
    ```
 
-3. Open https://localhost:44389. The first start creates a SQLite database and imports everything from uSync, including the content and media.
+3. Open http://havnebyen-fc.localhost:27424 (or any other club, see [Many clubs on one install](#many-clubs-on-one-install)). The first start creates a SQLite database and imports everything from uSync, including the content and media.
 
-The backoffice is at `/umbraco`, with the admin user from `appsettings.Local.json`.
+https://localhost:44389 belongs to no club, so it shows the setup guide. The backoffice is at https://localhost:44389/umbraco, with the admin user from `appsettings.Local.json`.
 
 ## Repository layout
 
@@ -73,9 +73,10 @@ In the GitHub repository settings:
 1. **Secret** `UMBRACO_CLOUD_API_KEY`: the CI/CD API key from the Umbraco Cloud portal (Configuration > CI/CD Flow).
 2. **Variables**:
    - `UMBRACO_CLOUD_PROJECT_ID`: the Cloud project ID.
-   - `DEV_URL`: for example `https://dev-<project>.<region>.umbraco.io`.
-   - `LIVE_URL`: the live URL.
-   - `LIVE_SLOT_URL`: the slot's preview URL, for example `https://prewarm-<project>.<region>.umbraco.io`.
+   - `DEV_URL`: for example `https://dev-<project>.<region>.umbraco.io`. No club has it, so the tests check the setup guide there.
+   - `LIVE_URL`: live's Cloud hostname, for the same check on live.
+   - `LIVE_SLOT_URL`: the slot's preview URL, for example `https://prewarm-<project>.<region>.umbraco.io`. The slot only answers there, so it only gets the setup guide tests as a smoke test before the swap.
+   - `DEV_CLUB_URL` and `LIVE_CLUB_URL`: one club's own hostname on dev and on live, for example `https://havnebyen-fc.dev.<domain>`. The full suite runs against it. Every club is equal, so any club with a hostname on that environment will do. The tests fail with a message until these are set.
 3. **Environments** `dev`, `live-slot`, `live-direct-with-downtime`, `live` and `live-rollback`, each limited to the `main` branch. Add yourself as a required reviewer on the four live ones. Those approvals are the manual guard before anything reaches production.
 
 The pipeline deploys with `--no-schema-extraction` because the site doesn't use Umbraco Deploy.
@@ -97,8 +98,10 @@ pwsh tests/FootballClub.AcceptanceTests/bin/Debug/net10.0/playwright.ps1 install
 ```
 
 ```bash
-SITE_URL=https://localhost:44389 dotnet run --project tests/FootballClub.AcceptanceTests
+SITE_URL=http://havnebyen-fc.localhost:27424 NO_CLUB_SITE_URL=https://localhost:44389 dotnet run --project tests/FootballClub.AcceptanceTests
 ```
+
+`SITE_URL` is a club on its own hostname. `NO_CLUB_SITE_URL` is an address without a club, for the setup guide tests; they're skipped without it.
 
 Set `SITE_ALLOW_WRITES=true` to also run the tests that create a member and a contact form entry. Only do that against local or dev.
 
@@ -120,9 +123,11 @@ The analysis shows when the version switched, and for each error who sent it. `s
 
 ## Many clubs on one install
 
-Every club is a root node of type `home` with its own hostnames. The views find their club from the page they render, so one set of document types and templates serves all of them. Havnebyen FC answers on `localhost`, the Cloud hosts and nothing else; there are no host-less domains (`/`), because a host-less domain matches every hostname and would win over a club's own.
+Every club is a root node of type `home` with its own hostnames. The views find their club from the page they render, so one set of document types and templates serves all of them. All clubs are equal: Havnebyen FC is set up exactly like the generated ones (its own hostnames, colours, media folder and editor group), and no club owns the addresses the platform gives the site (`localhost`, the Cloud hostnames). There are no host-less domains (`/`), because a host-less domain matches every hostname and would win over a club's own.
 
-`tools/multiclub/generate_clubs.py` writes 100 extra clubs as uSync files. Each is a copy of the Havnebyen site with its own keys, name, crest (`wwwroot/media/club-crests`), primary and accent colour, entry under "Klubber", hostnames and media folder:
+**Setup guide.** An address that no club has as a hostname shows a page on how to give a club that address (DNS, the Cloud portal, Culture and Hostnames), with 200 on `/` and 404 on every other path. It's plain HTML from `Features/SetupGuide`, not a content node, so it works on an empty site and no editor can remove it. `/umbraco`, the Umbraco ID sign-in callbacks, static files and `/media` still work on those addresses. A content finder that runs first ends routing with a 404 for any request without a matching hostname, so such an address never falls back to a club.
+
+`tools/multiclub/generate_clubs.py` writes 100 extra clubs as uSync files. Each is a copy of the Havnebyen FC club with its own keys, name, crest (`wwwroot/media/club-crests`), primary and accent colour, entry under "Klubber", hostnames and media folder:
 
 ```bash
 python3 tools/multiclub/generate_clubs.py --count 100

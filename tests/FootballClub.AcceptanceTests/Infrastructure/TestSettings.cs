@@ -7,7 +7,7 @@ namespace FootballClub.AcceptanceTests.Infrastructure;
 public static class TestSettings
 {
     /// <summary>
-    /// The site under test, for example https://dev-berg-artifact.secent01.umbraco.io. Required.
+    /// The club under test, on one of its own hostnames, for example http://havnebyen-fc.localhost:27424. Required.
     /// </summary>
     public static Uri BaseUrl { get; } = ReadBaseUrl();
 
@@ -25,6 +25,17 @@ public static class TestSettings
     public static Uri? ClubUrl { get; } =
         Uri.TryCreate(Environment.GetEnvironmentVariable("CLUB_SITE_URL"), UriKind.Absolute, out Uri? club) ? club : null;
 
+    /// <summary>
+    /// An address of the same install that no club has as a hostname, for example the environment's Umbraco Cloud
+    /// hostname or http://no-club.localhost:27424. Optional: the setup guide tests are skipped without it.
+    /// </summary>
+    public static Uri? NoClubUrl { get; } =
+        Uri.TryCreate(Environment.GetEnvironmentVariable("NO_CLUB_SITE_URL"), UriKind.Absolute, out Uri? noClub) ? noClub : null;
+
+    /// <summary>True on this machine, where the dev certificate is self-signed.</summary>
+    public static bool IsLocal(Uri url) =>
+        url.IsLoopback || url.Host.EndsWith(".localhost", StringComparison.OrdinalIgnoreCase);
+
     public static Uri Url(string path) => new(BaseUrl, path);
 
     private static Uri ReadBaseUrl()
@@ -32,7 +43,7 @@ public static class TestSettings
         string? value = Environment.GetEnvironmentVariable("SITE_URL");
         if (!Uri.TryCreate(value, UriKind.Absolute, out Uri? uri))
         {
-            throw new InvalidOperationException("Set SITE_URL to the absolute URL of the site under test, for example https://localhost:44389.");
+            throw new InvalidOperationException("Set SITE_URL to the absolute URL of a club under test, for example http://havnebyen-fc.localhost:27424.");
         }
 
         return new Uri(uri.GetLeftPart(UriPartial.Authority) + "/");

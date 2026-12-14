@@ -112,7 +112,8 @@ jobs:
     needs: deploy-dev
     uses: ./.github/workflows/acceptance-tests.yml
     with:
-      site-url: ${{ vars.DEV_URL }}
+      site-url: ${{ vars.DEV_CLUB_URL }}
+      no-club-url: ${{ vars.DEV_URL }}
       allow-writes: true
 
   # ---- Live through the deployment slot ----------------------------------------------------------------------------
@@ -158,7 +159,11 @@ jobs:
     needs: deploy-live-slot
     uses: ./.github/workflows/acceptance-tests.yml
     with:
+      # The slot only answers on its own Cloud hostname, which belongs to no club, so this only checks that the
+      # new code starts and answers. The full suite runs against a club right after the swap.
       site-url: ${{ vars.LIVE_SLOT_URL }}
+      no-club-url: ${{ vars.LIVE_SLOT_URL }}
+      smoke: true
       # The slot shares live's database and media: never create data there.
       allow-writes: false
 
@@ -284,7 +289,8 @@ jobs:
     needs: swap
     uses: ./.github/workflows/acceptance-tests.yml
     with:
-      site-url: ${{ vars.LIVE_URL }}
+      site-url: ${{ vars.LIVE_CLUB_URL }}
+      no-club-url: ${{ vars.LIVE_URL }}
       allow-writes: false
 
   rollback-after-swap:
@@ -316,7 +322,8 @@ jobs:
     needs: deploy-live-direct
     uses: ./.github/workflows/acceptance-tests.yml
     with:
-      site-url: ${{ vars.LIVE_URL }}
+      site-url: ${{ vars.LIVE_CLUB_URL }}
+      no-club-url: ${{ vars.LIVE_URL }}
       allow-writes: false
 
   rollback-after-direct:

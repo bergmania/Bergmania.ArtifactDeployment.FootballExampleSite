@@ -17,7 +17,7 @@ public abstract class SitePageTest : PageTest
     {
         BaseURL = TestSettings.BaseUrl.ToString(),
         Locale = "da-DK",
-        IgnoreHTTPSErrors = TestSettings.BaseUrl.IsLoopback,
+        IgnoreHTTPSErrors = TestSettings.IsLocal(TestSettings.BaseUrl),
         ViewportSize = new ViewportSize { Width = 1280, Height = 800 },
     };
 
