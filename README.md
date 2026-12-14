@@ -85,6 +85,8 @@ The pipeline deploys with `--no-schema-extraction` because the site doesn't use 
 
 uSync imports settings (document types, data types and so on) at every startup, but content, dictionary items, media items and forms only on the first boot of an empty database. That keeps editors' changes safe. When a release changes content or dictionary items, run a uSync import of those in the backoffice of each existing environment after deploying. The acceptance test `Get_Home_HasDictionaryLabels` fails when an environment is missing dictionary items.
 
+Hostnames (Culture and Hostnames) are content too. A release that moves hostnames, such as the one that took the Cloud hostnames away from Havnebyen FC and gave them to no club, needs a full import (Media, then Content, which includes the domains) on dev after the deploy, and on live only after the swap. Until then the Cloud hostname keeps showing the club it had, and the setup guide tests fail there.
+
 ## Running the tests
 
 The tests need a running site and a Chromium for Playwright:
