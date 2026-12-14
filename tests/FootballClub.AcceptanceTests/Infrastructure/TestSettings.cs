@@ -18,6 +18,13 @@ public static class TestSettings
     public static bool AllowWrites { get; } =
         string.Equals(Environment.GetEnvironmentVariable("SITE_ALLOW_WRITES"), "true", StringComparison.OrdinalIgnoreCase);
 
+    /// <summary>
+    /// A second club on the same install, for example http://egeby-fc.localhost:27424. Optional: the club
+    /// tests are skipped without it, because only the multi-club setup has more than one club.
+    /// </summary>
+    public static Uri? ClubUrl { get; } =
+        Uri.TryCreate(Environment.GetEnvironmentVariable("CLUB_SITE_URL"), UriKind.Absolute, out Uri? club) ? club : null;
+
     public static Uri Url(string path) => new(BaseUrl, path);
 
     private static Uri ReadBaseUrl()

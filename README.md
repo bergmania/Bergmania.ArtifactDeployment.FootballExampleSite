@@ -128,9 +128,15 @@ Every club is a root node of type `home` with its own hostnames. The views find 
 python3 tools/multiclub/generate_clubs.py --count 100
 ```
 
-The files land under `uSync/v17` with names starting `club-`, and a rerun replaces them. Content isn't imported at startup, so import it once with the `football-club-import-all` launch configuration (it sets `uSync__Settings__ImportAtStartup=All`), or from the uSync dashboard. Importing 100 clubs takes about two minutes.
+The files land under `uSync/v17` with names starting `club-`, and a rerun replaces them. Content isn't imported at startup, so import it once from the uSync dashboard, or start the site with a full import (about two minutes for 100 clubs):
 
-Locally each club answers on `http://<club>.localhost:27424`. The development certificate only covers `localhost`, so Development serves plain http instead of redirecting to https.
+```bash
+uSync__Settings__ImportAtStartup=All dotnet run --project src/FootballClub --launch-profile Umbraco.Web.UI
+```
+
+Locally each club answers on `http://<club>.localhost:27424`. The development certificate only covers `localhost`, so hosts ending in `.localhost` aren't redirected to https. Every other host still is.
+
+To include a club in the acceptance tests, set `CLUB_SITE_URL` as well, for example `CLUB_SITE_URL=http://egeby-fc.localhost:27424`. Without it the club tests are skipped.
 
 - **Colours:** the home node's "Primary colour" and "Accent colour" (Settings tab) override `--pitch` and `--coral` in `club.css`. Only `#rrggbb` values are used.
 - **Editors:** at startup and when a club's root is saved, `Features/Clubs` makes a "<club> editors" user group whose start node is that club, with the Editors group's sections and permissions. Add a user to the group and they see only their own club.
