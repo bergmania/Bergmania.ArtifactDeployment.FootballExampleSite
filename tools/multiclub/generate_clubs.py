@@ -133,9 +133,10 @@ def read_media() -> dict[str, tuple[Path, str, str]]:
 
 
 def site_media(media: dict[str, tuple[Path, str, str]]) -> list[str]:
-    """The media each club gets a copy of: everything but the shared "Clubs" folder and the home logos,
-    which the club's own crest replaces. Parents come before their children."""
-    skip = set(subtree(media, CLUB_MEDIA_FOLDER_KEY)) | set(HOME_LOGO_MEDIA_KEYS)
+    """The media each club gets a copy of: everything but the shared "Clubs" folder, the home logos (the club's
+    own crest replaces them) and Havnebyen's own media folder. Parents come before their children."""
+    home_folder = str(uuid.uuid5(NAMESPACE, f"media-root:{HOME_KEY}"))
+    skip = set(subtree(media, CLUB_MEDIA_FOLDER_KEY)) | set(HOME_LOGO_MEDIA_KEYS) | set(subtree(media, home_folder))
     roots = [k for k, (_, parent, _) in media.items() if parent == EMPTY_KEY and k not in skip]
     return [k for root in roots for k in subtree(media, root) if k not in skip]
 
