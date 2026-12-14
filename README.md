@@ -134,6 +134,8 @@ The files land under `uSync/v17` with names starting `club-`, and a rerun replac
 uSync__Settings__ImportAtStartup=All dotnet run --project src/FootballClub --launch-profile Umbraco.Web.UI
 ```
 
+On Umbraco Cloud the clubs are imported by hand from the uSync dashboard (Import, Content), never at startup: a full import holds startup back about two minutes, which would lengthen the cold start after every swap. Import on dev first, and on live only after the swap. The live deployment slot shares live's database, so anything imported there is live at once.
+
 Locally each club answers on `http://<club>.localhost:27424`. The development certificate only covers `localhost`, so hosts ending in `.localhost` aren't redirected to https. Every other host still is.
 
 To include a club in the acceptance tests, set `CLUB_SITE_URL` as well, for example `CLUB_SITE_URL=http://egeby-fc.localhost:27424`. Without it the club tests are skipped.
