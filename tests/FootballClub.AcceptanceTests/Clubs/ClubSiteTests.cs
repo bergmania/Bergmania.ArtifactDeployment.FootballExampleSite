@@ -5,7 +5,7 @@ using FootballClub.AcceptanceTests.Infrastructure;
 namespace FootballClub.AcceptanceTests.Clubs;
 
 /// <summary>
-/// Checks that the hostname decides which club a request gets, and that each club can carry its own colours.
+/// Checks that the hostname decides which club a request gets, and that each club carries its own colours and media.
 /// </summary>
 [SkipUnlessClubSiteSet]
 public sealed partial class ClubSiteTests
@@ -40,6 +40,28 @@ public sealed partial class ClubSiteTests
         await Assert.That(ColourOverride().IsMatch(mainBody)).IsFalse();
     }
 
+    [Test]
+    public async Task Get_ClubHost_ShowsOnlyItsOwnCopiesOfTheSiteImages(CancellationToken cancellationToken)
+    {
+        (_, string clubBody) = await GetAsync(TestSettings.ClubUrl!, cancellationToken);
+        string ownFolder = $"/media/club-media/{TestSettings.ClubUrl!.Host.Split('.')[0]}/";
+        string[] clubMedia = ClubMediaRegex().Matches(clubBody).Select(m => m.Value).Distinct().ToArray();
+
+        await Assert.That(clubMedia).IsNotEmpty();
+        await Assert.That(clubMedia.All(path => path.StartsWith(ownFolder, StringComparison.Ordinal))).IsTrue();
+
+        using HttpResponseMessage image = await Http.Client.GetAsync(new Uri(TestSettings.ClubUrl!, clubMedia[0]), cancellationToken);
+        await Assert.That(image.StatusCode).IsEqualTo(HttpStatusCode.OK);
+    }
+
+    [Test]
+    public async Task Get_MainSite_ShowsNoClubCopies(CancellationToken cancellationToken)
+    {
+        (_, string mainBody) = await GetAsync(TestSettings.BaseUrl, cancellationToken);
+
+        await Assert.That(ClubMediaRegex().IsMatch(mainBody)).IsFalse();
+    }
+
     private static async Task<(HttpStatusCode Status, string Body)> GetAsync(Uri url, CancellationToken cancellationToken)
     {
         using HttpResponseMessage response = await Http.Client.GetAsync(url, cancellationToken);
@@ -59,4 +81,7 @@ public sealed partial class ClubSiteTests
 
     [GeneratedRegex(@"<style>:root\{--pitch:#[0-9a-f]{6}")]
     private static partial Regex ColourOverride();
+
+    [GeneratedRegex(@"/media/club-media/[a-z0-9-]+/[^""'?)\s]+")]
+    private static partial Regex ClubMediaRegex();
 }

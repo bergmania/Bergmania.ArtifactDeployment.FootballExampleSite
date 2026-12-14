@@ -122,13 +122,13 @@ The analysis shows when the version switched, and for each error who sent it. `s
 
 Every club is a root node of type `home` with its own hostnames. The views find their club from the page they render, so one set of document types and templates serves all of them. Havnebyen FC answers on `localhost`, the Cloud hosts and nothing else; there are no host-less domains (`/`), because a host-less domain matches every hostname and would win over a club's own.
 
-`tools/multiclub/generate_clubs.py` writes 100 extra clubs as uSync files. Each is a copy of the Havnebyen site with its own keys, name, crest (`wwwroot/media/club-crests`), primary and accent colour, entry under "Klubber" and hostnames:
+`tools/multiclub/generate_clubs.py` writes 100 extra clubs as uSync files. Each is a copy of the Havnebyen site with its own keys, name, crest (`wwwroot/media/club-crests`), primary and accent colour, entry under "Klubber", hostnames and media folder:
 
 ```bash
 python3 tools/multiclub/generate_clubs.py --count 100
 ```
 
-The files land under `uSync/v17` with names starting `club-`, and a rerun replaces them. Content isn't imported at startup, so import it once from the uSync dashboard, or start the site with a full import (about two minutes for 100 clubs):
+The files land under `uSync/v17` with names starting `club-`, and a rerun replaces them. Content and media aren't imported at startup, so import them once from the uSync dashboard, or start the site with a full import (a few minutes for 100 clubs):
 
 ```bash
 uSync__Settings__ImportAtStartup=All dotnet run --project src/FootballClub --launch-profile Umbraco.Web.UI
@@ -141,8 +141,11 @@ Locally each club answers on `http://<club>.localhost:27424`. The development ce
 To include a club in the acceptance tests, set `CLUB_SITE_URL` as well, for example `CLUB_SITE_URL=http://egeby-fc.localhost:27424`. Without it the club tests are skipped.
 
 - **Colours:** the home node's "Primary colour" and "Accent colour" (Settings tab) override `--pitch` and `--coral` in `club.css`. Only `#rrggbb` values are used.
-- **Editors:** at startup and when a club's root is saved, `Features/Clubs` makes a "<club> editors" user group whose start node is that club, with the Editors group's sections and permissions. Add a user to the group and they see only their own club.
-- **Shared:** document types, templates, dictionary, forms, the opponent clubs, most media, members and the "Club Members" group. A member can sign in on every club's site and open its members' area.
+- **Media:** every club has a root media folder with its own name, holding its crest and a copy of each image the site uses. Each copy has its own file under `wwwroot/media/club-media/<club>`, so deleting one club's media never removes a file another club shows. About 45 MB for 100 clubs.
+- **Editors:** at startup and when a club's root is saved, `Features/Clubs` makes a "<club> editors" user group whose content start node is that club and whose media start node is the root media folder with the club's name, with the Editors group's sections and permissions. Add a user to the group and they see only their own club and its media.
+- **Shared:** document types, templates, dictionary, forms, the opponent clubs and their crests, members and the "Club Members" group. A member can sign in on every club's site and open its members' area.
+
+If a startup import is stopped halfway, uSync keeps its startup status as running and skips every later startup import ("Startup is already running"). Run the import from the uSync dashboard instead.
 
 ## Regenerating the images
 

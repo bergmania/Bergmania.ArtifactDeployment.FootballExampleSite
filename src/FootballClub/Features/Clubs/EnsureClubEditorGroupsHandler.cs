@@ -8,7 +8,8 @@ namespace FootballClub.Features.Clubs;
 
 /// <summary>
 /// Keeps a club editor group for every club: at startup (covers clubs imported by uSync) and whenever a club's
-/// root node is saved in the backoffice.
+/// root node is saved. uSync imports media before content, so a club's media folder exists by the time its
+/// root node is saved during an import.
 /// </summary>
 internal sealed class EnsureClubEditorGroupsHandler(ClubEditorGroups groups, IRuntimeState runtimeState) :
     INotificationAsyncHandler<UmbracoApplicationStartedNotification>,

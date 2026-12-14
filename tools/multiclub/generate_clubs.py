@@ -2,7 +2,9 @@
 
 Each generated club is a clone of the Havnebyen FC site (the "Forside" content tree): its own root node with
 its own hostnames, colors and crest, its own entry under "Klubber" so match results count for it, and the same
-document types and templates. The opponent clubs under "Klubber" stay shared.
+document types and templates. The club also gets its own media folder with a copy of every image the site uses
+(each with its own file, so deleting one club's media never removes another club's file). The opponent clubs
+under "Klubber" and their crests in the "Clubs" media folder stay shared.
 
 Every key is derived from the club number and the original key (UUID v5), so running the script again gives
 the same files. Files it wrote before are removed first, so changing --count also removes clubs.
@@ -17,6 +19,7 @@ from __future__ import annotations
 import argparse
 import colorsys
 import re
+import shutil
 import sys
 import uuid
 from dataclasses import dataclass
@@ -27,6 +30,7 @@ SITE = REPO / "src" / "FootballClub"
 USYNC = SITE / "uSync" / "v17"
 MEDIA_ROOT = SITE / "wwwroot" / "media"
 CREST_FOLDER = "club-crests"
+CLUB_MEDIA_FOLDER = "club-media"  # wwwroot/media/club-media/<slug>/<file>
 
 sys.path.insert(0, str(REPO / "tools" / "media"))
 from generate_media import CHALK, Club as CrestClub, crest  # noqa: E402
@@ -36,8 +40,9 @@ PREFIX = "club-"  # every generated file name starts with this, so reruns can cl
 
 HOME_KEY = "f1d69048-6823-48db-bcfa-ad0f9dc80c9b"  # Forside, the Havnebyen FC root
 OWN_CLUB_KEY = "67584806-215d-4169-a5af-43dbc766bada"  # Klubber/Havnebyen FC
-CLUB_MEDIA_FOLDER_KEY = "e19f4814-d3eb-4a32-8fa9-87bbb824c963"  # media folder "Clubs"
+CLUB_MEDIA_FOLDER_KEY = "e19f4814-d3eb-4a32-8fa9-87bbb824c963"  # media folder "Clubs", shared opponent crests
 HOME_LOGO_MEDIA_KEYS = ("48409dbb-1095-44e6-9907-cd9b138826af", "143bc92d-b2dd-4d85-9d87-e5a110ab850c")
+EMPTY_KEY = "00000000-0000-0000-0000-000000000000"
 
 TOWN_STARTS = ["Ege", "Bøge", "Lyng", "Sand", "Kær", "Mose", "Hede", "Bakke", "Dal", "Ravn", "Ørne", "Ulve",
                "Hjorte", "Rønne", "Kilde", "Sø", "Elle", "Pile", "Tjørne", "Hassel"]
@@ -114,6 +119,27 @@ def read_content() -> dict[str, tuple[Path, str, str]]:
     return items
 
 
+def read_media() -> dict[str, tuple[Path, str, str]]:
+    """Returns key -> (file, parent key, text) for every media item uSync has, except generated ones."""
+    items = {}
+    for file in sorted((USYNC / "Media").glob("*.config")):
+        if file.name.startswith(PREFIX):
+            continue
+        text = file.read_text(encoding="utf-8-sig")
+        key = re.search(r'<Media Key="([^"]+)"', text).group(1).lower()
+        parent = re.search(r'<Parent Key="([^"]+)"', text).group(1).lower()
+        items[key] = (file, parent, text)
+    return items
+
+
+def site_media(media: dict[str, tuple[Path, str, str]]) -> list[str]:
+    """The media each club gets a copy of: everything but the shared "Clubs" folder and the home logos,
+    which the club's own crest replaces. Parents come before their children."""
+    skip = set(subtree(media, CLUB_MEDIA_FOLDER_KEY)) | set(HOME_LOGO_MEDIA_KEYS)
+    roots = [k for k, (_, parent, _) in media.items() if parent == EMPTY_KEY and k not in skip]
+    return [k for root in roots for k in subtree(media, root) if k not in skip]
+
+
 def subtree(items: dict[str, tuple[Path, str, str]], root: str) -> list[str]:
     keys = [root]
     for key in keys:
@@ -135,10 +161,10 @@ def rename(text: str, club: GeneratedClub) -> str:
     return text.replace("Havnebyen FC", club.name).replace("havnebyenfc", compact).replace("Havnebyen", club.town)
 
 
-def clone_content(club: GeneratedClub, items, tree: list[str]) -> dict[str, str]:
+def clone_content(club: GeneratedClub, items, tree: list[str], media_keys: list[str]) -> dict[str, str]:
     files = {}
     crest_key = club.key("crest")
-    mapping = {key: club.key(key) for key in tree}
+    mapping = {key: club.key(key) for key in tree + media_keys}
     mapping[OWN_CLUB_KEY] = club.key(OWN_CLUB_KEY)
     mapping.update({key: crest_key for key in HOME_LOGO_MEDIA_KEYS})
 
@@ -170,26 +196,63 @@ def clone_content(club: GeneratedClub, items, tree: list[str]) -> dict[str, str]
     return files
 
 
-def crest_media(club: GeneratedClub) -> str:
-    return f"""﻿<?xml version="1.0" encoding="utf-8"?>
-<Media Key="{club.key('crest')}" Alias="{club.name}" Level="2">
+def media_item(key: str, name: str, parent_key: str, parent_name: str, path: str, level: int, content_type: str,
+               sort_order: int, properties: str) -> str:
+    return f"""\ufeff<?xml version="1.0" encoding="utf-8"?>
+<Media Key="{key}" Alias="{name}" Level="{level}">
   <Info>
-    <Parent Key="{CLUB_MEDIA_FOLDER_KEY}">Clubs</Parent>
-    <Path>/Clubs/{club.alias}</Path>
+    <Parent Key="{parent_key}">{parent_name}</Parent>
+    <Path>{path}</Path>
     <Trashed>false</Trashed>
-    <ContentType>Image</ContentType>
+    <ContentType>{content_type}</ContentType>
     <CreateDate>2026-12-14T09:00:00</CreateDate>
-    <NodeName Default="{club.name}" />
-    <SortOrder>{10 + club.number}</SortOrder>
+    <NodeName Default="{name}" />
+    <SortOrder>{sort_order}</SortOrder>
   </Info>
-  <Properties>
+{properties}
+</Media>"""
+
+
+def image_properties(src: str) -> str:
+    return f"""  <Properties>
     <umbracoFile>
       <Value><![CDATA[{{
-  "src": "/media/{CREST_FOLDER}/{club.slug}.png"
+  "src": "{src}"
 }}]]></Value>
     </umbracoFile>
-  </Properties>
-</Media>"""
+  </Properties>"""
+
+
+def alias_of(text: str) -> str:
+    return re.search(r' Alias="([^"]*)"', text).group(1)
+
+
+def clone_media(club: GeneratedClub, media, media_keys: list[str], file_dir: Path) -> dict[str, str]:
+    """The club's own media folder: its crest plus a copy of every site image, each with its own file."""
+    root_key = club.key("media-root")
+    files = {
+        f"Media/{PREFIX}{club.number:03d}-media-root.config": media_item(
+            root_key, club.name, EMPTY_KEY, "", f"/{club.alias}", 1, "Folder", 100 + club.number, "  <Properties />"),
+        f"Media/{PREFIX}{club.number:03d}-crest.config": media_item(
+            club.key("crest"), f"{club.name} crest", root_key, club.name, f"/{club.alias}/Crest", 2, "Image", 0,
+            image_properties(f"/media/{CREST_FOLDER}/{club.slug}.png")),
+    }
+    for key in media_keys:
+        file, parent, text = media[key]
+        new_parent = root_key if parent == EMPTY_KEY else club.key(parent)
+        parent_name = club.name if parent == EMPTY_KEY else alias_of(media[parent][2])
+        text = text.replace(f'<Media Key="{key}"', f'<Media Key="{club.key(key)}"', 1)
+        text = re.sub(r'<Parent Key="[^"]*">[^<]*</Parent>', f'<Parent Key="{new_parent}">{parent_name}</Parent>',
+                      text, count=1)
+        text = re.sub(r'Level="(\d+)"', lambda m: f'Level="{int(m.group(1)) + 1}"', text, count=1)
+        text = text.replace("<Path>/", f"<Path>/{club.alias}/", 1)
+        src = re.search(r'"src":\s*"(/media/[^"]+)"', text)
+        if src:
+            name = src.group(1).rsplit("/", 1)[1]
+            shutil.copyfile(SITE / "wwwroot" / src.group(1).lstrip("/"), file_dir / name)
+            text = text.replace(src.group(1), f"/media/{CLUB_MEDIA_FOLDER}/{club.slug}/{name}")
+        files[f"Media/{PREFIX}{club.number:03d}-{file.name}"] = rename(text, club)
+    return files
 
 
 def domains(club: GeneratedClub, hosts: list[str]) -> dict[str, str]:
@@ -223,14 +286,19 @@ def main() -> None:
     for old in crest_dir.glob("*.png"):
         old.unlink()
     crest_dir.mkdir(parents=True, exist_ok=True)
+    shutil.rmtree(MEDIA_ROOT / CLUB_MEDIA_FOLDER, ignore_errors=True)
 
     items = read_content()
     tree = subtree(items, HOME_KEY)
+    media = read_media()
+    media_keys = site_media(media)
     hosts = [h.strip() for h in args.hosts.split(",") if h.strip()]
     written = 0
     for club in clubs(args.count):
-        files = clone_content(club, items, tree)
-        files[f"Media/{PREFIX}{club.number:03d}-crest.config"] = crest_media(club)
+        file_dir = MEDIA_ROOT / CLUB_MEDIA_FOLDER / club.slug
+        file_dir.mkdir(parents=True, exist_ok=True)
+        files = clone_content(club, items, tree, media_keys)
+        files.update(clone_media(club, media, media_keys, file_dir))
         files.update(domains(club, hosts))
         for rel, text in files.items():
             (USYNC / rel).write_text(text, encoding="utf-8")
@@ -239,8 +307,8 @@ def main() -> None:
             .save(crest_dir / f"{club.slug}.png", optimize=True)
         print(f"{club.number:3d} {club.name:<22} http://{club.slug}.{hosts[0]}/  {club.primary} {club.accent}")
 
-    leftovers = set(tree) | {OWN_CLUB_KEY}
-    for rel in (USYNC / "Content").glob(f"{PREFIX}*.config"):
+    leftovers = set(tree) | {OWN_CLUB_KEY} | set(media_keys) | set(HOME_LOGO_MEDIA_KEYS)
+    for rel in [*(USYNC / "Content").glob(f"{PREFIX}*.config"), *(USYNC / "Media").glob(f"{PREFIX}*.config")]:
         found = {g.lower() for g in GUID.findall(rel.read_text(encoding="utf-8"))} & leftovers
         if found:
             raise SystemExit(f"{rel.name} still points at the original site: {sorted(found)}")
