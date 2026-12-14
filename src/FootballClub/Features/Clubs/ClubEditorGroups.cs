@@ -95,7 +95,7 @@ internal sealed class ClubEditorGroups(
             || folder.ContentType.Alias != Constants.Conventions.MediaTypes.Folder)
         {
             logger.LogError(
-                "The media item {FolderKey} for club {Key} is trashed, outside the media root or not a folder, so the club gets no editor group until an administrator fixes it",
+                "The media item {FolderKey} for club {Key} is trashed, outside the media root or not a folder; its editors get no media access to it until an administrator fixes it",
                 key,
                 club.Key);
             return null;
