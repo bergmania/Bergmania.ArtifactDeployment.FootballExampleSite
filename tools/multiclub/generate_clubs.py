@@ -223,13 +223,19 @@ def image_properties(src: str) -> str:
   </Properties>"""
 
 
+def media_root_key(club: GeneratedClub) -> str:
+    """Derived from the club's root node key, the same way Features/Clubs/ClubMediaFolder.cs does, so the site
+    finds a club's media folder by key and never by a name an editor could change."""
+    return str(uuid.uuid5(NAMESPACE, f"media-root:{club.key(HOME_KEY)}"))
+
+
 def alias_of(text: str) -> str:
     return re.search(r' Alias="([^"]*)"', text).group(1)
 
 
 def clone_media(club: GeneratedClub, media, media_keys: list[str], file_dir: Path) -> dict[str, str]:
     """The club's own media folder: its crest plus a copy of every site image, each with its own file."""
-    root_key = club.key("media-root")
+    root_key = media_root_key(club)
     files = {
         f"Media/{PREFIX}{club.number:03d}-media-root.config": media_item(
             root_key, club.name, EMPTY_KEY, "", f"/{club.alias}", 1, "Folder", 100 + club.number, "  <Properties />"),

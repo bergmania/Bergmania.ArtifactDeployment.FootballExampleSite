@@ -10,8 +10,10 @@ namespace FootballClub.Features.Clubs;
 
 /// <summary>
 /// Gives every club (a root "home" node) its own backoffice user group whose content start node is that club,
-/// so an editor in the group sees and edits only their own club. Its media start node is the root media folder
-/// with the club's name, when there is one. Free uSync doesn't carry user groups, so this keeps them in code.
+/// so an editor in the group sees and edits only their own club. Its media start node is the club's own root
+/// media folder, found by a key derived from the club's key (see <see cref="ClubMediaFolder"/>), never by name,
+/// and it's only filled in while the group has none: content saves never move it, so editors can't reach another
+/// club's media by renaming nodes. Free uSync doesn't carry user groups, so this keeps them in code.
 /// Permissions and sections are copied from the built-in Editors group.
 /// </summary>
 internal sealed class ClubEditorGroups(
@@ -34,11 +36,10 @@ internal sealed class ClubEditorGroups(
             return;
         }
 
-        Dictionary<string, int> mediaFolders = RootMediaFolders();
         int created = 0;
         foreach (IContent club in contentService.GetRootContent().Where(IsClub))
         {
-            if (await EnsureAsync(club, template, mediaFolders))
+            if (await EnsureAsync(club, template))
             {
                 created++;
             }
@@ -54,15 +55,16 @@ internal sealed class ClubEditorGroups(
     {
         if (IsClub(club) && await userGroupService.GetAsync(TemplateGroupAlias) is { } template)
         {
-            await EnsureAsync(club, template, RootMediaFolders());
+            await EnsureAsync(club, template);
         }
     }
 
-    private Dictionary<string, int> RootMediaFolders() =>
-        mediaService.GetRootMedia()
-            .Where(m => !m.Trashed && m.ContentType.Alias == Constants.Conventions.MediaTypes.Folder && m.Name is not null)
-            .GroupBy(m => m.Name!, StringComparer.Ordinal)
-            .ToDictionary(g => g.Key, g => g.First().Id, StringComparer.Ordinal);
+    private int? OwnMediaFolderId(IContent club) =>
+        mediaService.GetById(ClubMediaFolder.KeyFor(club.Key)) is { Trashed: false } folder
+        && folder.ParentId == Constants.System.Root
+        && folder.ContentType.Alias == Constants.Conventions.MediaTypes.Folder
+            ? folder.Id
+            : null;
 
     private static bool IsClub(IContent content) =>
         content.ParentId == Constants.System.Root && content.ContentType.Alias == Home.ModelTypeAlias && !content.Trashed;
@@ -75,15 +77,13 @@ internal sealed class ClubEditorGroups(
         ?? club.Key.ToString();
 
     /// <summary>Returns true when the group was created or changed.</summary>
-    private async Task<bool> EnsureAsync(IContent club, IUserGroup template, Dictionary<string, int> mediaFolders)
+    private async Task<bool> EnsureAsync(IContent club, IUserGroup template)
     {
         string alias = AliasFor(club.Key);
         string name = $"{DisplayName(club)} editors";
         IUserGroup? group = await userGroupService.GetAsync(alias);
-        // Keep a media start node someone set by hand when the club has no folder of its own.
-        int? startMediaId = club.Name is not null && mediaFolders.TryGetValue(club.Name, out int folderId)
-            ? folderId
-            : group?.StartMediaId;
+        // Once set, the media start node only changes by an administrator's hand.
+        int? startMediaId = group?.StartMediaId ?? OwnMediaFolderId(club);
 
         if (group is null)
         {
