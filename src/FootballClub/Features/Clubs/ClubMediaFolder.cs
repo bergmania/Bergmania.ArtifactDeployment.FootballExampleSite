@@ -11,6 +11,12 @@ internal static class ClubMediaFolder
 {
     private static readonly Guid Namespace = new("6f1c7f0e-5b8e-4d3a-9b8a-2a1f0c5d7e11");
 
+    /// <summary>
+    /// A club's own fallback folder at the media root, which its group gets as media start node while the club's
+    /// folder can't be used. One per club, so blocked clubs never share what their editors upload there.
+    /// </summary>
+    public static Guid LockedKeyFor(Guid clubKey) => UuidV5(Namespace, $"locked-media:{clubKey:D}");
+
     public static Guid KeyFor(Guid clubKey) => UuidV5(Namespace, $"media-root:{clubKey:D}");
 
     internal static Guid UuidV5(Guid @namespace, string name)

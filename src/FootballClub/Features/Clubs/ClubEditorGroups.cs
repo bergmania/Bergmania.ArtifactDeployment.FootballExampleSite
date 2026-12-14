@@ -18,9 +18,10 @@ namespace FootballClub.Features.Clubs;
 /// placed it.
 /// Access fails closed: a group's media start node is never left empty, because an empty one means the whole
 /// media library, in the Media section and in every media picker. When the folder can't be used, no group is
-/// created and an existing one is deleted, so none of its users keep a start node through another group; it's
-/// created again once the folder is usable. Updates only ever narrow access: a media start node an administrator
-/// set inside the club's folder is kept, and sections are never added back.
+/// created and an existing one is pointed at the club's own "(locked)" folder at the media root, keeping its members and
+/// sections so access comes back by itself once an administrator fixes the club's folder. Only if that folder
+/// can't be used either does the group lose its sections. Updates only ever narrow access: a media start node an
+/// administrator set inside the club's folder is kept, and sections are never added back.
 /// Free uSync doesn't carry user groups, so this keeps them in code.
 /// Permissions and sections are copied from the built-in Editors group when a group is created.
 /// </summary>
@@ -103,6 +104,28 @@ internal sealed class ClubEditorGroups(
         return folder;
     }
 
+    /// <summary>
+    /// The club's fallback folder while its own folder can't be used, created at the media root when missing.
+    /// Its key is predictable too, so like a club folder it's only trusted at the media root, where only
+    /// administrators create folders.
+    /// </summary>
+    private int? LockedFolderId(IContent club)
+    {
+        Guid key = ClubMediaFolder.LockedKeyFor(club.Key);
+        IMedia? folder = mediaService.GetById(key);
+        if (folder is null)
+        {
+            folder = mediaService.CreateMedia($"{DisplayName(club)} (locked)", Constants.System.Root, Constants.Conventions.MediaTypes.Folder);
+            folder.Key = key;
+            return mediaService.Save(folder, Constants.Security.SuperUserId).Success ? folder.Id : null;
+        }
+
+        return !folder.Trashed && folder.ParentId == Constants.System.Root
+            && folder.ContentType.Alias == Constants.Conventions.MediaTypes.Folder
+                ? folder.Id
+                : null;
+    }
+
     /// <summary>True when the media item with this id is the folder itself or lies inside it.</summary>
     private bool IsInside(int mediaId, IMedia folder) =>
         mediaId == folder.Id
@@ -160,21 +183,6 @@ internal sealed class ClubEditorGroups(
             return true;
         }
 
-        if (folder is null)
-        {
-            // Nothing safe to point the media start node at. Deleting the group removes every user from it, so
-            // no start node of this group can widen what they reach through another group.
-            var deleted = await userGroupService.DeleteAsync(group.Key);
-            if (deleted.Success)
-            {
-                logger.LogError("Deleted the editor group of club {Key} because it has no usable media folder", club.Key);
-                return true;
-            }
-
-            logger.LogError("Could not delete the editor group of club {Key}: {Status}", club.Key, deleted.Result);
-            return false;
-        }
-
         bool changed = false;
         if (group.StartContentId != club.Id)
         {
@@ -188,10 +196,36 @@ internal sealed class ClubEditorGroups(
             changed = true;
         }
 
-        if (group.StartMediaId is not { } current || !IsInside(current, folder))
+        if (folder is not null)
         {
-            group.StartMediaId = folder.Id;
-            changed = true;
+            if (group.StartMediaId is not { } current || !IsInside(current, folder))
+            {
+                group.StartMediaId = folder.Id;
+                changed = true;
+            }
+        }
+        else if (LockedFolderId(club) is { } locked)
+        {
+            if (group.StartMediaId != locked)
+            {
+                group.StartMediaId = locked;
+                changed = true;
+                logger.LogError("Locked the editor group of club {Key} to an empty media folder until its own folder is fixed", club.Key);
+            }
+        }
+        else
+        {
+            // Last resort: nothing safe to point the media start node at, so the group gets no sections.
+            foreach (string section in group.AllowedSections.ToArray())
+            {
+                group.RemoveAllowedSection(section);
+                changed = true;
+            }
+
+            if (changed)
+            {
+                logger.LogError("Removed every section from the editor group of club {Key}: no usable media folder", club.Key);
+            }
         }
 
         if (!changed)
