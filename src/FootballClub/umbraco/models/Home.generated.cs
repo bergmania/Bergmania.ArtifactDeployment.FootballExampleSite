@@ -90,6 +90,14 @@ namespace Umbraco.Cms.Web.Common.PublishedModels
 		public virtual string AboutTitle => this.Value<string>(_publishedValueFallback, "aboutTitle");
 
 		///<summary>
+		/// Accent colour: Used for calls to action and highlights. Leave empty for the default.
+		///</summary>
+		[global::System.CodeDom.Compiler.GeneratedCodeAttribute("Umbraco.ModelsBuilder.Embedded", "17.8.3+fd9db39")]
+		[global::System.Diagnostics.CodeAnalysis.MaybeNull]
+		[ImplementPropertyType("accentColor")]
+		public virtual string AccentColor => this.Value<string>(_publishedValueFallback, "accentColor");
+
+		///<summary>
 		/// Address
 		///</summary>
 		[global::System.CodeDom.Compiler.GeneratedCodeAttribute("Umbraco.ModelsBuilder.Embedded", "17.8.3+fd9db39")]
@@ -279,6 +287,14 @@ namespace Umbraco.Cms.Web.Common.PublishedModels
 		[global::System.Diagnostics.CodeAnalysis.MaybeNull]
 		[ImplementPropertyType("playersTitle")]
 		public virtual string PlayersTitle => this.Value<string>(_publishedValueFallback, "playersTitle");
+
+		///<summary>
+		/// Primary colour: The club's main colour, used for buttons, highlights and the pitch green. Leave empty for the default.
+		///</summary>
+		[global::System.CodeDom.Compiler.GeneratedCodeAttribute("Umbraco.ModelsBuilder.Embedded", "17.8.3+fd9db39")]
+		[global::System.Diagnostics.CodeAnalysis.MaybeNull]
+		[ImplementPropertyType("primaryColor")]
+		public virtual string PrimaryColor => this.Value<string>(_publishedValueFallback, "primaryColor");
 
 		///<summary>
 		/// Register page

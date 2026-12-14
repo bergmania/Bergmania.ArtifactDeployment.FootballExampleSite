@@ -118,6 +118,24 @@ python3 tools/probe/swap_probe.py analyze swap.jsonl
 
 The analysis shows when the version switched, and for each error who sent it. `server: cloudflare` with a Cloudflare error page means the edge couldn't reach the origin. `x-powered-by: ASP.NET` with an IIS page means the App Service answered. A page from the site itself means the app did. Compare the time of the errors with the version switch to see whether the old or the new build was involved.
 
+## Many clubs on one install
+
+Every club is a root node of type `home` with its own hostnames. The views find their club from the page they render, so one set of document types and templates serves all of them. Havnebyen FC answers on `localhost`, the Cloud hosts and nothing else; there are no host-less domains (`/`), because a host-less domain matches every hostname and would win over a club's own.
+
+`tools/multiclub/generate_clubs.py` writes 100 extra clubs as uSync files. Each is a copy of the Havnebyen site with its own keys, name, crest (`wwwroot/media/club-crests`), primary and accent colour, entry under "Klubber" and hostnames:
+
+```bash
+python3 tools/multiclub/generate_clubs.py --count 100
+```
+
+The files land under `uSync/v17` with names starting `club-`, and a rerun replaces them. Content isn't imported at startup, so import it once with the `football-club-import-all` launch configuration (it sets `uSync__Settings__ImportAtStartup=All`), or from the uSync dashboard. Importing 100 clubs takes about two minutes.
+
+Locally each club answers on `http://<club>.localhost:27424`. The development certificate only covers `localhost`, so Development serves plain http instead of redirecting to https.
+
+- **Colours:** the home node's "Primary colour" and "Accent colour" (Settings tab) override `--pitch` and `--coral` in `club.css`. Only `#rrggbb` values are used.
+- **Editors:** at startup and when a club's root is saved, `Features/Clubs` makes a "<club> editors" user group whose start node is that club, with the Editors group's sections and permissions. Add a user to the group and they see only their own club.
+- **Shared:** document types, templates, dictionary, forms, the opponent clubs, most media, members and the "Club Members" group. A member can sign in on every club's site and open its members' area.
+
 ## Regenerating the images
 
 ```bash

@@ -16,7 +16,12 @@ WebApplication app = builder.Build();
 
 await app.BootUmbracoAsync();
 
-app.UseHttpsRedirection();
+// The local development certificate only covers "localhost", so the clubs' own hosts (<club>.localhost)
+// are served over plain http in Development instead of being redirected to a certificate error.
+if (!app.Environment.IsDevelopment())
+{
+    app.UseHttpsRedirection();
+}
 
 app.UseUmbraco()
     .WithMiddleware(u =>

@@ -19,6 +19,10 @@
     <link rel="icon" href="@home.Logo?.GetCropUrl(width: 64)">
     <link rel="stylesheet" href="/App_Plugins/UmbracoForms/assets/themes/default/style.min.css" asp-append-version="true">
     <link rel="stylesheet" href="/assets/css/club.css" asp-append-version="true">
+    @if (home.CssVariables() is { } clubColours)
+    {
+        <style>:root{@clubColours}</style>
+    }
     @foreach (var hreflang in new[] { "da-DK", "en-US" })
     {
         <link rel="alternate" hreflang="@hreflang" href="@Model.Url(culture: hreflang, mode: UrlMode.Absolute)">
