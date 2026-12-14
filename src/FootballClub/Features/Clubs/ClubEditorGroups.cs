@@ -10,13 +10,16 @@ namespace FootballClub.Features.Clubs;
 
 /// <summary>
 /// Gives every club (a root "home" node) its own backoffice user group whose content start node is that club,
-/// so an editor in the group sees and edits only their own club. Its media start node is always the club's own
-/// root media folder, found by a key derived from the club's key (see <see cref="ClubMediaFolder"/>), never by a
-/// name an editor can change. A missing folder is created with that key, so a later uSync import updates the same
-/// folder. Access fails closed: a group without a usable folder loses the Media section, because a group without a
-/// media start node would see the whole media library. Free uSync doesn't carry user groups, so this keeps them
-/// in code.
-/// Permissions and sections are copied from the built-in Editors group.
+/// so an editor in the group sees and edits only their own club. Its media start node is the club's own root
+/// media folder, found by a key derived from the club's key (see <see cref="ClubMediaFolder"/>), never by a name
+/// an editor can change. A missing folder is created with that key (a later uSync import updates the same
+/// folder) and a trashed or moved one is moved back to the media root.
+/// Access fails closed: a group's media start node is never left empty, because an empty one means the whole
+/// media library, in the Media section and in every media picker. When the folder can't be used at all, a new
+/// group isn't created and an existing one loses all its sections. Updates only ever narrow access: a media start
+/// node an administrator set inside the club's folder is kept, and sections are never added back.
+/// Free uSync doesn't carry user groups, so this keeps them in code.
+/// Permissions and sections are copied from the built-in Editors group when a group is created.
 /// </summary>
 internal sealed class ClubEditorGroups(
     IContentService contentService,
@@ -62,10 +65,11 @@ internal sealed class ClubEditorGroups(
     }
 
     /// <summary>
-    /// Returns the club's own root media folder, creating it when no item has its key yet. Returns null when the
-    /// key belongs to an item that can't serve as the start node (trashed, moved or not a folder).
+    /// Returns the club's own root media folder, creating it when no item has its key yet and moving it back to
+    /// the media root when it was trashed or moved. Returns null only when the key belongs to something that isn't
+    /// a folder, or the folder can't be saved or moved.
     /// </summary>
-    private int? EnsureOwnMediaFolder(IContent club)
+    private IMedia? EnsureOwnMediaFolder(IContent club)
     {
         Guid key = ClubMediaFolder.KeyFor(club.Key);
         IMedia? folder = mediaService.GetById(key);
@@ -75,27 +79,39 @@ internal sealed class ClubEditorGroups(
             folder.Key = key;
             if (!mediaService.Save(folder, Constants.Security.SuperUserId).Success)
             {
-                logger.LogWarning("Could not create the media folder for club {Key}", club.Key);
+                logger.LogError("Could not create the media folder for club {Key}", club.Key);
                 return null;
             }
 
             logger.LogInformation("Created media folder {FolderKey} for club {Key}", key, club.Key);
-            return folder.Id;
+            return folder;
         }
 
-        bool usable = !folder.Trashed
-            && folder.ParentId == Constants.System.Root
-            && folder.ContentType.Alias == Constants.Conventions.MediaTypes.Folder;
-        if (!usable)
+        if (folder.ContentType.Alias != Constants.Conventions.MediaTypes.Folder)
         {
-            logger.LogWarning(
-                "The media folder {FolderKey} for club {Key} is trashed, moved or not a folder, so its editors get no media access",
-                key,
-                club.Key);
+            logger.LogError("The media item {FolderKey} for club {Key} isn't a folder", key, club.Key);
+            return null;
         }
 
-        return usable ? folder.Id : null;
+        if (folder.Trashed || folder.ParentId != Constants.System.Root)
+        {
+            if (!mediaService.Move(folder, Constants.System.Root, Constants.Security.SuperUserId).Success)
+            {
+                logger.LogError("Could not move the media folder {FolderKey} for club {Key} back to the media root", key, club.Key);
+                return null;
+            }
+
+            logger.LogWarning("Moved the media folder {FolderKey} for club {Key} back to the media root", key, club.Key);
+        }
+
+        return folder;
     }
+
+    /// <summary>True when the media item with this id is the folder itself or lies inside it.</summary>
+    private bool IsInside(int mediaId, IMedia folder) =>
+        mediaId == folder.Id
+        || mediaService.GetById(mediaId) is { Trashed: false } media
+        && media.Path.Split(',').Contains(folder.Id.ToString(System.Globalization.CultureInfo.InvariantCulture));
 
     private static bool IsClub(IContent content) =>
         content.ParentId == Constants.System.Root && content.ContentType.Alias == Home.ModelTypeAlias && !content.Trashed;
@@ -112,25 +128,28 @@ internal sealed class ClubEditorGroups(
     {
         string alias = AliasFor(club.Key);
         string name = $"{DisplayName(club)} editors";
-        int? startMediaId = EnsureOwnMediaFolder(club);
-        string[] sections = template.AllowedSections
-            .Where(section => startMediaId is not null || section != Constants.Applications.Media)
-            .ToArray();
+        IMedia? folder = EnsureOwnMediaFolder(club);
         IUserGroup? group = await userGroupService.GetAsync(alias);
 
         if (group is null)
         {
+            if (folder is null)
+            {
+                logger.LogError("No editor group was created for club {Key} because it has no usable media folder", club.Key);
+                return false;
+            }
+
             group = new UserGroup(shortStringHelper)
             {
                 Alias = alias,
                 Name = name,
                 Icon = "icon-users",
                 StartContentId = club.Id,
-                StartMediaId = startMediaId,
+                StartMediaId = folder.Id,
                 Permissions = new HashSet<string>(template.Permissions),
                 HasAccessToAllLanguages = true,
             };
-            foreach (string section in sections)
+            foreach (string section in template.AllowedSections)
             {
                 group.AddAllowedSection(section);
             }
@@ -145,23 +164,42 @@ internal sealed class ClubEditorGroups(
             return true;
         }
 
-        bool hasMedia = group.AllowedSections.Contains(Constants.Applications.Media);
-        bool wantsMedia = sections.Contains(Constants.Applications.Media);
-        if (group.StartContentId == club.Id && group.StartMediaId == startMediaId && group.Name == name && hasMedia == wantsMedia)
+        bool changed = false;
+        if (group.StartContentId != club.Id)
         {
-            return false;
+            group.StartContentId = club.Id;
+            changed = true;
         }
 
-        group.StartContentId = club.Id;
-        group.StartMediaId = startMediaId;
-        group.Name = name;
-        if (hasMedia && !wantsMedia)
+        if (group.Name != name)
         {
-            group.RemoveAllowedSection(Constants.Applications.Media);
+            group.Name = name;
+            changed = true;
         }
-        else if (!hasMedia && wantsMedia)
+
+        if (folder is null)
         {
-            group.AddAllowedSection(Constants.Applications.Media);
+            // Nothing safe to point the media start node at, so the group gets no access at all.
+            foreach (string section in group.AllowedSections.ToArray())
+            {
+                group.RemoveAllowedSection(section);
+                changed = true;
+            }
+
+            if (changed)
+            {
+                logger.LogError("Removed every section from the editor group of club {Key} because it has no usable media folder", club.Key);
+            }
+        }
+        else if (group.StartMediaId is not { } current || !IsInside(current, folder))
+        {
+            group.StartMediaId = folder.Id;
+            changed = true;
+        }
+
+        if (!changed)
+        {
+            return false;
         }
 
         var updated = await userGroupService.UpdateAsync(group, Constants.Security.SuperUserKey);
