@@ -76,7 +76,7 @@ In the GitHub repository settings:
    - `DEV_URL`: for example `https://dev-<project>.<region>.umbraco.io`. No club has it, so the tests check the setup guide there.
    - `LIVE_URL`: live's Cloud hostname, for the same check on live.
    - `LIVE_SLOT_URL`: the slot's preview URL, for example `https://prewarm-<project>.<region>.umbraco.io`. The slot only answers there, so it only gets the setup guide tests as a smoke test before the swap.
-   - `DEV_CLUB_URL` and `LIVE_CLUB_URL`: one club's own hostname on dev and on live, for example `https://havnebyen-fc.dev.<domain>`. The full suite runs against it. Every club is equal, so any club with a hostname on that environment will do. The tests fail with a message until these are set.
+   - `DEV_CLUB_URL` and `LIVE_CLUB_URL`: one club's own hostname on dev and on live, `https://havnebyen-fc.clubs.dev.cloud.bergmania.dk` and `https://havnebyen-fc.clubs.cloud.bergmania.dk`. The full suite runs against it. Every club is equal, so any club with a hostname on that environment will do. The tests fail with a message until these are set.
 3. **Environments** `dev`, `live-slot`, `live-direct-with-downtime`, `live` and `live-rollback`, each limited to the `main` branch. Add yourself as a required reviewer on the four live ones. Those approvals are the manual guard before anything reaches production.
 
 The pipeline deploys with `--no-schema-extraction` because the site doesn't use Umbraco Deploy.
@@ -142,6 +142,16 @@ uSync__Settings__ImportAtStartup=All dotnet run --project src/FootballClub --lau
 ```
 
 On Umbraco Cloud the clubs are imported by hand from the uSync dashboard (Import, Content), never at startup: a full import holds startup back about two minutes, which would lengthen the cold start after every swap. Import on dev first, and on live only after the swap. The live deployment slot shares live's database, so anything imported there is live at once.
+
+**Hostnames.** Every club, Havnebyen FC included, gets these four hostnames, each also with `/en` for English. The list is `HOSTS` in the generator.
+
+| Where | Hostname |
+|---|---|
+| Local | `<club>.localhost:27424` and `<club>.localhost:44389` |
+| Live | `<club>.clubs.cloud.bergmania.dk` |
+| Dev | `<club>.clubs.dev.cloud.bergmania.dk` |
+
+DNS has wildcard CNAMEs `*.clubs.cloud.bergmania.dk` and `*.clubs.dev.cloud.bergmania.dk` pointing at `dns.umbraco.io`, so a new club needs no DNS change. Umbraco Cloud doesn't take wildcard hostnames, so add each club's hostname in the portal (Configuration > Hostnames) on its environment. Until you do, the hostname gets no certificate on Cloud. Dev and live import the same domain files, so each environment also holds the other's hostnames; they do nothing where the portal doesn't route them.
 
 Locally each club answers on `http://<club>.localhost:27424`. The development certificate only covers `localhost`, so hosts ending in `.localhost` aren't redirected to https. Every other host still is.
 

@@ -41,6 +41,10 @@ PREFIX = "club-"  # every generated file name starts with this, so reruns can cl
 
 HOME_KEY = "f1d69048-6823-48db-bcfa-ad0f9dc80c9b"  # the Havnebyen FC root node
 HOME_ALIAS = "HavnebyenFC"
+HOME_SLUG = "havnebyen-fc"
+# Local development first (the console listing links to it), then live and dev on Umbraco Cloud.
+# DNS has wildcard CNAMEs *.clubs.cloud.bergmania.dk (live) and *.clubs.dev.cloud.bergmania.dk (dev) -> dns.umbraco.io; each hostname is still added in the Cloud portal.
+HOSTS = ["localhost:44389", "localhost:27424", "clubs.cloud.bergmania.dk", "clubs.dev.cloud.bergmania.dk"]
 OWN_CLUB_KEY = "67584806-215d-4169-a5af-43dbc766bada"  # Klubber/Havnebyen FC
 HOME_LOGO_MEDIA_KEYS = ("48409dbb-1095-44e6-9907-cd9b138826af", "143bc92d-b2dd-4d85-9d87-e5a110ab850c")
 EMPTY_KEY = "00000000-0000-0000-0000-000000000000"
@@ -262,33 +266,46 @@ def clone_media(club: GeneratedClub, media, media_keys: list[str], file_dir: Pat
     return files
 
 
-def domains(club: GeneratedClub, hosts: list[str]) -> dict[str, str]:
-    files = {}
-    for host in hosts:
-        for path, culture in (("", "da-DK"), ("/en", "en-US")):
-            name = f"{club.slug}.{host}{path}"
-            files[f"Domains/{PREFIX}{club.number:03d}-{re.sub(r'[^a-z0-9]+', '-', name)}.config"] = \
-                f"""﻿<?xml version="1.0" encoding="utf-8"?>
-<Domain Key="{club.key('domain:' + name)}" Alias="{name}">
+def domain_names(slug: str, hosts: list[str]) -> list[tuple[str, str]]:
+    return [(f"{slug}.{host}{path}", culture) for host in hosts for path, culture in (("", "da-DK"), ("/en", "en-US"))]
+
+
+def domain_item(key: str, name: str, culture: str, root_key: str, root_alias: str) -> str:
+    return f"""﻿<?xml version="1.0" encoding="utf-8"?>
+<Domain Key="{key}" Alias="{name}">
   <Info>
     <IsWildcard>false</IsWildcard>
     <Language>{culture}</Language>
-    <Root Key="{club.key(HOME_KEY)}">/{club.alias}</Root>
+    <Root Key="{root_key}">/{root_alias}</Root>
   </Info>
 </Domain>"""
-    return files
+
+
+def domains(club: GeneratedClub, hosts: list[str]) -> dict[str, str]:
+    return {f"Domains/{PREFIX}{club.number:03d}-{re.sub(r'[^a-z0-9]+', '-', name)}.config":
+            domain_item(club.key("domain:" + name), name, culture, club.key(HOME_KEY), club.alias)
+            for name, culture in domain_names(club.slug, hosts)}
+
+
+def home_domains(hosts: list[str]) -> dict[str, str]:
+    """Havnebyen FC is a club like the others, so it gets the same hostnames as the generated clubs."""
+    return {f"Domains/{HOME_SLUG}-{re.sub(r'[^a-z0-9]+', '-', name.removeprefix(HOME_SLUG + '.'))}_{culture.lower()}.config":
+            domain_item(str(uuid.uuid5(NAMESPACE, f"havnebyen-domain:{name}")), name, culture, HOME_KEY, HOME_ALIAS)
+            for name, culture in domain_names(HOME_SLUG, hosts)}
 
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--count", type=int, default=100)
-    parser.add_argument("--hosts", default="localhost:44389,localhost:27424",
+    parser.add_argument("--hosts", default=",".join(HOSTS),
                         help="comma-separated host[:port] suffixes; each club gets <slug>.<host> and <slug>.<host>/en")
     args = parser.parse_args()
 
     for folder in ("Content", "Media", "Domains"):
         for old in (USYNC / folder).glob(f"{PREFIX}*.config"):
             old.unlink()
+    for old in (USYNC / "Domains").glob(f"{HOME_SLUG}-*.config"):
+        old.unlink()
     crest_dir = MEDIA_ROOT / CREST_FOLDER
     for old in crest_dir.glob("*.png"):
         old.unlink()
@@ -313,6 +330,10 @@ def main() -> None:
         crest(CrestClub(club.initials, rgb(club.primary), CHALK, club.stripe), 97, 160) \
             .save(crest_dir / f"{club.slug}.png", optimize=True)
         print(f"{club.number:3d} {club.name:<22} http://{club.slug}.{hosts[0]}/  {club.primary} {club.accent}")
+
+    for rel, text in home_domains(hosts).items():
+        (USYNC / rel).write_text(text, encoding="utf-8")
+        written += 1
 
     leftovers = set(tree) | {OWN_CLUB_KEY, HOME_MEDIA_FOLDER_KEY, HOME_CREST_KEY} | set(media_keys) | set(HOME_LOGO_MEDIA_KEYS)
     for rel in [*(USYNC / "Content").glob(f"{PREFIX}*.config"), *(USYNC / "Media").glob(f"{PREFIX}*.config")]:
