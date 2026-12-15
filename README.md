@@ -141,6 +141,8 @@ The files land under `uSync/v17` with names starting `club-`, and a rerun replac
 uSync__Settings__ImportAtStartup=All dotnet run --project src/FootballClub --launch-profile Umbraco.Web.UI
 ```
 
+On a new environment with an empty database, uSync's first boot imports only the Settings group (`FirstBootGroup: Settings`). A first boot that imported all 101 clubs ran for minutes and kept the site from starting. Import Media, then Content, from the uSync dashboard once the site is up.
+
 On Umbraco Cloud the clubs are imported by hand from the uSync dashboard (Import, Content), never at startup: a full import holds startup back about two minutes, which would lengthen the cold start after every swap. Import on dev first, and on live only after the swap. The live deployment slot shares live's database, so anything imported there is live at once.
 
 **Hostnames.** Every club, Havnebyen FC included, gets these four hostnames, each also with `/en` for English. The list is `HOSTS` in the generator.
