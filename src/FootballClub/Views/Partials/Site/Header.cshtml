@@ -9,7 +9,11 @@
     var items = home.NavigationItems().ToList();
     bool loggedIn = MemberManager.IsLoggedIn();
     string otherCulture = System.Globalization.CultureInfo.CurrentUICulture.Name == "da-DK" ? "en-US" : "da-DK";
-    string? otherUrl = current.IsPublished(otherCulture) ? current.Url(culture: otherCulture) : home.Url(culture: otherCulture);
+    @* Relative: a club has the same paths on every hostname ("/" Danish, "/en" English), and Umbraco would otherwise
+       pick the first English domain, which may be another hostname (such as the local one) than the visitor's. *@
+    string? otherUrl = current.IsPublished(otherCulture)
+        ? current.Url(culture: otherCulture, mode: UrlMode.Relative)
+        : home.Url(culture: otherCulture, mode: UrlMode.Relative);
 
     bool IsCurrent(IPublishedContent item) => current.Id == item.Id;
     bool IsInPath(IPublishedContent item) => current.Path.Split(',').Contains(item.Id.ToString());

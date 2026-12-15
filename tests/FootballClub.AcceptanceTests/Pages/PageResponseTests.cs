@@ -41,6 +41,25 @@ public sealed partial class PageResponseTests
     }
 
     [Test]
+    [MethodDataSource(typeof(SitePages), nameof(SitePages.All))]
+    public async Task Get_Page_LinksLanguageVersionsOnTheSameHost(string path, CancellationToken cancellationToken)
+    {
+        (_, string body) = await Http.GetAsync(path, cancellationToken);
+
+        // A club has several hostnames per language; the links must stay on the one the visitor uses.
+        string origin = TestSettings.BaseUrl.GetLeftPart(UriPartial.Authority);
+        foreach (Match link in HreflangHref().Matches(body))
+        {
+            string href = link.Groups["href"].Value;
+            await Assert.That(href.StartsWith('/') || href.StartsWith(origin + "/", StringComparison.OrdinalIgnoreCase)).IsTrue()
+                .Because($"{href} should be on {origin}");
+        }
+    }
+
+    [GeneratedRegex("""<(?:a|link)\b[^>]*?(?:href="(?<href>[^"]*)"[^>]*?hreflang=|hreflang="[^"]*"[^>]*?href="(?<href>[^"]*)")""")]
+    private static partial Regex HreflangHref();
+
+    [Test]
     public async Task Get_UnknownPage_ReturnsNotFoundWithSiteLayout(CancellationToken cancellationToken)
     {
         (HttpResponseMessage response, string body) = await Http.GetAsync("/findes-ikke-" + Guid.NewGuid().ToString("N"), cancellationToken);
