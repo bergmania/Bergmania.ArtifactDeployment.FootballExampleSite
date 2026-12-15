@@ -2,6 +2,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Umbraco.Cms.Core.Composing;
 using Umbraco.Cms.Core.DependencyInjection;
 using Umbraco.Cms.Core.Notifications;
+using uSync.BackOffice;
 
 namespace FootballClub.Features.Members;
 
@@ -12,6 +13,7 @@ public sealed class MembersComposer : IComposer
         builder.Services.AddTransient<MembersAreaProtector>();
         builder
             .AddNotificationAsyncHandler<UmbracoApplicationStartedNotification, ProtectMembersAreaHandler>()
-            .AddNotificationAsyncHandler<ContentPublishingNotification, ProtectMembersAreaHandler>();
+            .AddNotificationAsyncHandler<ContentPublishingNotification, ProtectMembersAreaHandler>()
+            .AddNotificationAsyncHandler<uSyncImportCompletedNotification, ProtectMembersAreaHandler>();
     }
 }

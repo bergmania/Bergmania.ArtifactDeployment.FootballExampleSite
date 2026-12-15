@@ -4,18 +4,29 @@ using Umbraco.Cms.Core.Models;
 using Umbraco.Cms.Core.Notifications;
 using Umbraco.Cms.Core.Services;
 using Umbraco.Cms.Web.Common.PublishedModels;
+using uSync.BackOffice;
 
 namespace FootballClub.Features.Members;
 
 /// <summary>
 /// Fails closed: a members' area page is protected before it is published, and the publish is cancelled
-/// when that isn't possible. At startup every members' page is checked again (covers content imported by uSync).
+/// when that isn't possible. Every members' page is checked again at startup and after each uSync import, since
+/// uSync can import in the background after startup (BackgroundStartup) and its imports may not raise publish notifications.
 /// </summary>
 internal sealed class ProtectMembersAreaHandler(MembersAreaProtector protector, IRuntimeState runtimeState) :
     INotificationAsyncHandler<UmbracoApplicationStartedNotification>,
-    INotificationAsyncHandler<ContentPublishingNotification>
+    INotificationAsyncHandler<ContentPublishingNotification>,
+    INotificationAsyncHandler<uSyncImportCompletedNotification>
 {
     public async Task HandleAsync(UmbracoApplicationStartedNotification notification, CancellationToken cancellationToken)
+    {
+        if (runtimeState.Level == RuntimeLevel.Run)
+        {
+            await protector.ProtectAllAsync();
+        }
+    }
+
+    public async Task HandleAsync(uSyncImportCompletedNotification notification, CancellationToken cancellationToken)
     {
         if (runtimeState.Level == RuntimeLevel.Run)
         {
