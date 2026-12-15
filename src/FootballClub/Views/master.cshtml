@@ -25,8 +25,10 @@
     }
     @foreach (var hreflang in new[] { "da-DK", "en-US" })
     {
-        @* On the visitor's hostname: see the language link in Partials/Site/Header.cshtml. *@
-        <link rel="alternate" hreflang="@hreflang" href="@(Context.Request.Scheme)://@(Context.Request.Host)@Model.Url(culture: hreflang, mode: UrlMode.Relative)">
+        @* On the hostname Umbraco matched for this request, not the raw Host header: see the language link in
+           Partials/Site/Header.cshtml for why the URL is relative. *@
+        string? origin = Context.Features.Get<Umbraco.Cms.Web.Common.Routing.UmbracoRouteValues>()?.PublishedRequest.Domain?.Uri.GetLeftPart(UriPartial.Authority);
+        <link rel="alternate" hreflang="@hreflang" href="@(origin is null ? Model.Url(culture: hreflang, mode: UrlMode.Absolute) : origin + Model.Url(culture: hreflang, mode: UrlMode.Relative))">
     }
     <script>document.documentElement.classList.add("fc-js")</script>
     @* Client-side validation for Umbraco Forms, shipped with the Forms package. *@
