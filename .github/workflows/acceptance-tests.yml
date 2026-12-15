@@ -59,14 +59,26 @@ jobs:
           fi
 
       # A deployment can report done a little before the site answers; wait for the home page first.
+      # On a new environment uSync imports the clubs in the background after startup. Until the club under test has
+      # its home page and its upcoming matches (the deepest content, so imported last), it shows the setup guide or
+      # a page without the next match. The smoke test only needs the setup guide, so it waits for the site to answer.
       - name: Wait for the site
+        env:
+          SMOKE: ${{ inputs.smoke }}
         run: |
-          for i in $(seq 1 30); do
-            code=$(curl -s -o /dev/null -w '%{http_code}' "${{ inputs.site-url }}/" || true)
-            [ "$code" = "200" ] && exit 0
-            echo "Home page answered $code, waiting"; sleep 10
+          for i in $(seq 1 72); do
+            body=$(curl -s -w '\n%{http_code}' "${{ inputs.site-url }}/" || true)
+            code=$(printf '%s' "$body" | tail -n1)
+            if [ "$code" = "200" ]; then
+              [ "$SMOKE" = "true" ] && exit 0
+              if printf '%s' "$body" | grep -q 'data-countdown'; then exit 0; fi
+              echo "Home page answered 200 without the next match yet (content still importing?), waiting"
+            else
+              echo "Home page answered $code, waiting"
+            fi
+            sleep 10
           done
-          echo "The site did not answer 200 in time"; exit 1
+          echo "The site did not show the club with its next match in time"; exit 1
 
       - name: Run the tests
         env:

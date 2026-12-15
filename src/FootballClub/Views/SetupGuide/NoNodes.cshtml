@@ -1,0 +1,12 @@
+@* Umbraco renders this instead of its own "No published content" page while the site has no published content at
+   all, for example on a new environment before uSync has imported the clubs. Same page and status codes as
+   SetupGuideMiddleware: 200 on "/", 404 on every other path. *@
+@model Umbraco.Cms.Web.Website.Models.NoNodesViewModel
+@{
+    Layout = null;
+    bool isHome = (Context.Request.Path.Value?.Trim('/').Length ?? 0) == 0;
+    Context.Response.StatusCode = isHome ? StatusCodes.Status200OK : StatusCodes.Status404NotFound;
+    Context.Response.Headers.CacheControl = "no-cache";
+    Context.Response.Headers["X-Robots-Tag"] = "noindex, nofollow";
+}
+@Html.Raw(FootballClub.Features.SetupGuide.SetupGuidePage.Render(Context.Request.Host.Value ?? string.Empty))
