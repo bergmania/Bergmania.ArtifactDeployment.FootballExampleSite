@@ -160,6 +160,12 @@ def remap(text: str, mapping: dict[str, str]) -> str:
     return text
 
 
+def block_keys(text: str, new_key) -> dict[str, str]:
+    """Block and media-picker entries carry their own instance keys; give each clone its own. The block layout and
+    expose lists refer to the same keys as contentKey/settingsKey, so the mapping is applied to the whole node."""
+    return {m.group(2).lower(): new_key(m.group(2)) for m in BLOCK_KEY.finditer(text)}
+
+
 def rename(text: str, club: GeneratedClub) -> str:
     compact = ascii_fold(club.name).lower().replace(" ", "")
     return text.replace("Havnebyen FC", club.name).replace("havnebyenfc", compact).replace("Havnebyen", club.town)
@@ -174,9 +180,7 @@ def clone_content(club: GeneratedClub, items, tree: list[str], media_keys: list[
 
     for key in tree:
         file, _, text = items[key]
-        # Block and media-picker entries carry their own instance keys; give each clone its own.
-        text = BLOCK_KEY.sub(lambda m: m.group(1) + club.key("block:" + key + m.group(2)) + m.group(3), text)
-        text = remap(text, mapping).replace(f"<Path>/{HOME_ALIAS}", f"<Path>/{club.alias}")
+        text = remap(text, mapping | block_keys(text, lambda g: club.key("block:" + key + g))).replace(f"<Path>/{HOME_ALIAS}", f"<Path>/{club.alias}")
         text = rename(text, club)
         if key == HOME_KEY:
             # rename() has already given the root node the club's name.
@@ -186,8 +190,8 @@ def clone_content(club: GeneratedClub, items, tree: list[str], media_keys: list[
         files[f"Content/{PREFIX}{club.number:03d}-{file.name.replace('havnebyen-fc', club.slug)}"] = text
 
     file, _, text = items[OWN_CLUB_KEY]
-    text = BLOCK_KEY.sub(lambda m: m.group(1) + club.key("block:club" + m.group(2)) + m.group(3), text)
-    text = remap(text, {OWN_CLUB_KEY: club.key(OWN_CLUB_KEY), "a1a072ab-4090-49e3-81c5-e5a32c0bd759": crest_key})
+    text = remap(text, {OWN_CLUB_KEY: club.key(OWN_CLUB_KEY), "a1a072ab-4090-49e3-81c5-e5a32c0bd759": crest_key}
+                 | block_keys(text, lambda g: club.key("block:club" + g)))
     text = rename(text, club).replace(f"<Path>/Klubber/{club.town}FC", f"<Path>/Klubber/{club.alias}")
     text = text.replace("<SortOrder>0</SortOrder>", f"<SortOrder>{10 + club.number}</SortOrder>")
     files[f"Content/{PREFIX}{club.number:03d}-klub.config"] = text
