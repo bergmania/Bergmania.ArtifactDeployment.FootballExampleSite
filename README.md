@@ -29,11 +29,27 @@ You need the .NET 10 SDK.
 
 https://localhost:44389 belongs to no club, so it shows the setup guide. The backoffice is at https://localhost:44389/umbraco, with the admin user from `appsettings.Local.json`.
 
+### Run locally with Aspire
+
+The Aspire AppHost runs the site closer to how Umbraco Cloud runs it: SQL Server instead of SQLite, and media in blob storage (the Azurite emulator) instead of `wwwroot/media`. Mailpit catches every mail the site sends. You need Docker Desktop. On Apple Silicon, turn on "Use Rosetta for x86_64/amd64 emulation", because the SQL Server image only exists for amd64.
+
+```bash
+dotnet run --project src/FootballClub.AppHost
+```
+
+The console prints a link to the Aspire dashboard, with the site's logs, traces and links to Havnebyen FC, Egeby FC and the backoffice. The first run installs Umbraco into a new SQL Server database and imports everything from uSync, which takes a few minutes. The containers and their data volumes are persistent, so later runs start fast.
+
+The backoffice user is `admin@footballclub.local`. The AppHost generates the password on the first run and keeps it in its user secrets; open the `umbraco-admin-password` parameter in the dashboard to see it. Mailpit's inbox is linked from the `mailpit` resource.
+
+To start over with an empty database, stop the AppHost and remove the `sql-*` and `storage-*` containers and their volumes in Docker Desktop.
+
 ## Repository layout
 
 | Path | What |
 |---|---|
 | `src/FootballClub` | The Umbraco site. Code lives in feature folders under `Features/`. |
+| `src/FootballClub.AppHost` | The Aspire AppHost for local development: SQL Server, Azurite, Mailpit and the site. Never deployed. |
+| `src/FootballClub.ServiceDefaults` | OpenTelemetry and health checks for the Aspire dashboard. Sends nothing on Umbraco Cloud. |
 | `src/FootballClub/uSync/v17` | Schema, content, dictionary and media items. |
 | `src/FootballClub/wwwroot/media` | The media files. uSync carries the items, not the files, so they ship with the artifact. |
 | `tests/FootballClub.AcceptanceTests` | TUnit + Playwright tests that run against a deployed site. |
@@ -106,6 +122,14 @@ SITE_URL=http://havnebyen-fc.localhost:27424 NO_CLUB_SITE_URL=https://localhost:
 `SITE_URL` is a club on its own hostname. `NO_CLUB_SITE_URL` is an address without a club, for the setup guide tests; they're skipped without it.
 
 Set `SITE_ALLOW_WRITES=true` to also run the tests that create a member and a contact form entry. Only do that against local or dev.
+
+Or let the tests start the whole Aspire stack themselves (Docker needed, see [Run locally with Aspire](#run-locally-with-aspire)). Stop a running AppHost first, since both use the same ports:
+
+```bash
+SITE_RUN_ASPIRE=true dotnet run --project tests/FootballClub.AcceptanceTests
+```
+
+That points `SITE_URL`, `CLUB_SITE_URL` and `NO_CLUB_SITE_URL` at the local clubs, allows writes, and stops the stack when the tests finish.
 
 ## Watching a swap for downtime
 

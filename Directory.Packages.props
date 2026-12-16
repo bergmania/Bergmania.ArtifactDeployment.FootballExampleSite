@@ -22,6 +22,19 @@
     <PackageVersion Include="uSync.Forms" Version="17.2.1" />
     <PackageVersion Include="uSync.Automate" Version="17.0.1" />
     <PackageVersion Include="Bergmania.OpenStreetMap" Version="8.2.0" />
+    <PackageVersion Include="Umbraco.StorageProviders.AzureBlob" Version="17.2.0" />
+    <PackageVersion Include="Umbraco.StorageProviders.AzureBlob.ImageSharp" Version="17.2.0" />
+    <PackageVersion Include="Aspire.Hosting.AppHost" Version="17.0.2" />
+    <PackageVersion Include="Aspire.Hosting.Dotnet" Version="17.0.2" />
+    <PackageVersion Include="Aspire.Hosting.SqlServer" Version="17.0.2" />
+    <PackageVersion Include="Aspire.Hosting.Azure.Storage" Version="17.0.2" />
+    <PackageVersion Include="Aspire.Hosting.Testing" Version="17.0.2" />
+    <PackageVersion Include="CommunityToolkit.Aspire.Hosting.Mailpit" Version="17.0.0" />
+    <PackageVersion Include="OpenTelemetry.Exporter.OpenTelemetryProtocol" Version="1.18.0" />
+    <PackageVersion Include="OpenTelemetry.Extensions.Hosting" Version="1.18.0" />
+    <PackageVersion Include="OpenTelemetry.Instrumentation.AspNetCore" Version="1.18.0" />
+    <PackageVersion Include="OpenTelemetry.Instrumentation.Http" Version="1.18.0" />
+    <PackageVersion Include="OpenTelemetry.Instrumentation.Runtime" Version="1.18.0" />
     <PackageVersion Include="TUnit" Version="1.90.6" />
     <PackageVersion Include="TUnit.Playwright" Version="1.90.6" />
   </ItemGroup>

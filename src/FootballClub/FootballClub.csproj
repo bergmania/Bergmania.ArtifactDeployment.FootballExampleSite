@@ -10,6 +10,9 @@
   <ItemGroup>
     <PackageReference Include="Umbraco.Cloud.Cms" />
     <PackageReference Include="Umbraco.Cloud.StorageProviders.AzureBlob" />
+    <!-- Already in the graph through the Cloud provider. Referenced directly for local blob storage, see Features/LocalStorage. -->
+    <PackageReference Include="Umbraco.StorageProviders.AzureBlob" />
+    <PackageReference Include="Umbraco.StorageProviders.AzureBlob.ImageSharp" />
     <PackageReference Include="Umbraco.Cms" />
     <PackageReference Include="Umbraco.Forms" />
     <PackageReference Include="Umbraco.Forms.Automate" />
@@ -18,6 +21,10 @@
     <PackageReference Include="uSync.Forms" />
     <PackageReference Include="uSync.Automate" />
     <PackageReference Include="Bergmania.OpenStreetMap" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\FootballClub.ServiceDefaults\FootballClub.ServiceDefaults.csproj" />
   </ItemGroup>
 
   <!--

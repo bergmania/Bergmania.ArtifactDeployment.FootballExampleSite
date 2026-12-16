@@ -1,0 +1,59 @@
+using Aspire.Hosting;
+using Aspire.Hosting.ApplicationModel;
+using Aspire.Hosting.Testing;
+
+namespace FootballClub.AcceptanceTests.Infrastructure;
+
+/// <summary>
+/// Starts the whole local stack (SQL Server, Azurite, Mailpit and the site) through the Aspire AppHost when
+/// SITE_RUN_ASPIRE=true, and points the suite at it. Opt-in, so test discovery in an IDE never starts containers,
+/// and CI keeps testing the deployed environments through SITE_URL.
+/// </summary>
+public static class AspireSite
+{
+    // The AppHost keeps the site on its launch profile ports, which the clubs' local domains in uSync include.
+    private const string SiteOrigin = "http://havnebyen-fc.localhost:27424";
+    private const string ClubOrigin = "http://egeby-fc.localhost:27424";
+    private const string NoClubOrigin = "http://no-club.localhost:27424";
+
+    // A fresh database installs Umbraco and imports every uSync file before the site reports healthy.
+    private static readonly TimeSpan StartTimeout = TimeSpan.FromMinutes(15);
+
+    private static DistributedApplication? s_app;
+
+    // Before discovery, because the skip attributes read the settings when tests are registered.
+    [Before(TestDiscovery)]
+    public static async Task StartAsync()
+    {
+        if (!string.Equals(Environment.GetEnvironmentVariable("SITE_RUN_ASPIRE"), "true", StringComparison.OrdinalIgnoreCase))
+        {
+            return;
+        }
+
+        using CancellationTokenSource timeout = new(StartTimeout);
+
+        IDistributedApplicationTestingBuilder builder = await DistributedApplicationTestingBuilder.CreateAsync<Projects.FootballClub_AppHost>(
+            ["DcpPublisher:RandomizePorts=false"],
+            (options, _) => options.DisableDashboard = true,
+            timeout.Token);
+
+        s_app = await builder.BuildAsync(timeout.Token);
+        await s_app.StartAsync(timeout.Token);
+        await s_app.ResourceNotifications.WaitForResourceHealthyAsync("footballclub", timeout.Token);
+
+        Environment.SetEnvironmentVariable("SITE_URL", SiteOrigin);
+        Environment.SetEnvironmentVariable("CLUB_SITE_URL", ClubOrigin);
+        Environment.SetEnvironmentVariable("NO_CLUB_SITE_URL", NoClubOrigin);
+        Environment.SetEnvironmentVariable("SITE_ALLOW_WRITES", "true");
+    }
+
+    [After(TestSession)]
+    public static async Task StopAsync()
+    {
+        if (s_app is not null)
+        {
+            await s_app.DisposeAsync();
+            s_app = null;
+        }
+    }
+}

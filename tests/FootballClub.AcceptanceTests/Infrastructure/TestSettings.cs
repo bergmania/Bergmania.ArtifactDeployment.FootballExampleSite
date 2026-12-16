@@ -43,7 +43,7 @@ public static class TestSettings
         string? value = Environment.GetEnvironmentVariable("SITE_URL");
         if (!Uri.TryCreate(value, UriKind.Absolute, out Uri? uri))
         {
-            throw new InvalidOperationException("Set SITE_URL to the absolute URL of a club under test, for example http://havnebyen-fc.localhost:27424.");
+            throw new InvalidOperationException("Set SITE_URL to the absolute URL of a club under test, for example http://havnebyen-fc.localhost:27424, or set SITE_RUN_ASPIRE=true to start the local stack.");
         }
 
         return new Uri(uri.GetLeftPart(UriPartial.Authority) + "/");

@@ -4,6 +4,8 @@
     <File Path="Directory.Packages.props" />
   </Folder>
   <Folder Name="/src/">
+    <Project Path="src/FootballClub.AppHost/FootballClub.AppHost.csproj" />
+    <Project Path="src/FootballClub.ServiceDefaults/FootballClub.ServiceDefaults.csproj" />
     <Project Path="src/FootballClub/FootballClub.csproj" />
   </Folder>
   <Folder Name="/tests/">

@@ -3,7 +3,13 @@ WebApplicationBuilder builder = WebApplication.CreateBuilder(args);
 
 #if DEBUG
 builder.Configuration.AddJsonFile("appsettings.Local.json", optional: true, reloadOnChange: true);
+
+// Environment variables win over the local file, so the Aspire AppHost can point the site at its own database,
+// blob storage and mail server while appsettings.Local.json keeps the defaults for a plain "dotnet run".
+builder.Configuration.AddEnvironmentVariables();
 #endif
+
+builder.AddServiceDefaults();
 
 builder.CreateUmbracoBuilder()
     .AddBackOffice()
@@ -15,6 +21,8 @@ WebApplication app = builder.Build();
 
 
 await app.BootUmbracoAsync();
+
+app.MapDefaultEndpoints();
 
 // The local development certificate only covers "localhost", so the clubs' local hosts (<club>.localhost)
 // are served over plain http instead of being redirected to a certificate error. Every other host is redirected.
