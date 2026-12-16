@@ -1,4 +1,5 @@
 // Football club demo site. MIT licensed, see LICENSE in the repository root.
+// Referenced with ?v=<hash of this file>; see Features/Caching/StaticAssetCaching.cs.
 (() => {
     "use strict";
 

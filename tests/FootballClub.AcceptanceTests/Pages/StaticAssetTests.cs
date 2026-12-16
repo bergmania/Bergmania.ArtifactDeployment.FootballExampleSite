@@ -39,6 +39,29 @@ public sealed partial class StaticAssetTests
         await Assert.That(response.Headers.CacheControl?.ToString()).IsEqualTo("public, max-age=3600");
     }
 
+    /// <summary>
+    /// During a slot swap the old build can be asked for the new build's URL. It must not answer with its own file
+    /// marked as cacheable for a year, or the CDN keeps serving the old file under the new URL.
+    /// </summary>
+    [Test]
+    public async Task Get_AssetWithOtherVersion_IsNotCachedAsImmutable(CancellationToken cancellationToken)
+    {
+        (HttpResponseMessage response, _) = await Http.GetAsync("/assets/js/club.js?v=not-this-build", cancellationToken);
+
+        await Assert.That(response.StatusCode).IsEqualTo(HttpStatusCode.OK);
+        await Assert.That(response.Headers.CacheControl?.ToString()).IsEqualTo("no-cache");
+    }
+
+    [Test]
+    public async Task Get_Home_AllMediaHaveCacheBuster(CancellationToken cancellationToken)
+    {
+        (_, string body) = await Http.GetAsync("/", cancellationToken);
+        string[] media = MediaRefRegex().Matches(body).Select(m => WebUtility.HtmlDecode(m.Groups[1].Value)).Distinct().ToArray();
+
+        await Assert.That(media).IsNotEmpty();
+        await Assert.That(media).All(m => m.Contains("v=", StringComparison.Ordinal));
+    }
+
     [Test]
     public async Task Get_Home_AllLocalImagesLoad(CancellationToken cancellationToken)
     {
@@ -58,4 +81,7 @@ public sealed partial class StaticAssetTests
 
     [GeneratedRegex("src=\"(/media/[^\"]+)\"")]
     private static partial Regex ImageRegex();
+
+    [GeneratedRegex("(?:href|src)=\"(/media/[^\"]+)\"")]
+    private static partial Regex MediaRefRegex();
 }

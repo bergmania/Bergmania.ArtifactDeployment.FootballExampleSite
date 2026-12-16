@@ -54,8 +54,15 @@ public static class SiteExtensions
             return null;
         }
 
-        return (small ? c.SmallLogo?.Url() : null) ?? c.Logo?.Url();
+        return (small ? c.SmallLogo : null)?.VersionedUrl() ?? c.Logo.VersionedUrl();
     }
+
+    /// <summary>
+    /// The media file's URL with a cache buster that changes when the media item is saved, the same value
+    /// <c>GetCropUrl</c> adds, so browsers and the CDN can keep the file for long without serving an old one.
+    /// </summary>
+    public static string? VersionedUrl(this IPublishedContent? media) =>
+        media?.Url() is { Length: > 0 } url ? $"{url}?v={media.UpdateDate.ToFileTimeUtc():x}" : null;
 
     public static int Age(this Player player, DateTimeOffset now)
     {

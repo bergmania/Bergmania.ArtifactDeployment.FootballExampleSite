@@ -34,7 +34,7 @@
                     </div>
                     @if (slide.Image is not null)
                     {
-                        <figure><img src="@slide.Image.Url()" alt="" width="330" height="634" fetchpriority="@(i == 0 ? "high" : "auto")" loading="@(i == 0 ? "eager" : "lazy")"></figure>
+                        <figure><img src="@slide.Image.VersionedUrl()" alt="" width="330" height="634" fetchpriority="@(i == 0 ? "high" : "auto")" loading="@(i == 0 ? "eager" : "lazy")"></figure>
                     }
                 </div>
             }

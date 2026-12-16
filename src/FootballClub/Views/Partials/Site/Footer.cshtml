@@ -20,7 +20,7 @@
                 <div class="fc-sponsors">
                     @foreach (var sponsor in home.Sponsors)
                     {
-                        <img src="@sponsor.Url()" alt="@sponsor.Name" loading="lazy">
+                        <img src="@sponsor.VersionedUrl()" alt="@sponsor.Name" loading="lazy">
                     }
                 </div>
             }
@@ -41,7 +41,7 @@
             </ul>
         </section>
         <section class="fc-footer__brand">
-            <a href="@home.Url()"><img src="@home.FooterLogo?.Url()" alt="@home.SiteName" width="70" height="116" loading="lazy"></a>
+            <a href="@home.Url()"><img src="@home.FooterLogo.VersionedUrl()" alt="@home.SiteName" width="70" height="116" loading="lazy"></a>
             <p>@home.FooterText</p>
             <ul class="fc-contactlist">
                 @if (!string.IsNullOrWhiteSpace(home.Address))
