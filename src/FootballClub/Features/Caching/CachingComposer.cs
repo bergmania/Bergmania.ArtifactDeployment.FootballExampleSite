@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.Antiforgery;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
+using SixLabors.ImageSharp.Web.Middleware;
 using Umbraco.Cms.Core.Composing;
 using Umbraco.Cms.Core.DependencyInjection;
 
@@ -12,6 +13,7 @@ public sealed class CachingComposer : IComposer
     public void Compose(IUmbracoBuilder builder)
     {
         builder.Services.AddSingleton<IPostConfigureOptions<StaticFileOptions>, StaticAssetCaching>();
+        builder.Services.AddSingleton<IPostConfigureOptions<ImageSharpMiddlewareOptions>, ResizedImageCaching>();
         DecorateAntiforgery(builder.Services);
     }
 

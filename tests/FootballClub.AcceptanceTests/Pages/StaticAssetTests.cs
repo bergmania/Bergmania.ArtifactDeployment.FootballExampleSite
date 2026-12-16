@@ -63,6 +63,18 @@ public sealed partial class StaticAssetTests
     }
 
     [Test]
+    public async Task Get_ResizedMedia_IsCachedForAYear(CancellationToken cancellationToken)
+    {
+        (_, string body) = await Http.GetAsync("/", cancellationToken);
+        string resized = MediaRefRegex().Matches(body).Select(m => WebUtility.HtmlDecode(m.Groups[1].Value)).First(m => m.Contains("width=", StringComparison.Ordinal));
+
+        (HttpResponseMessage response, _) = await Http.GetAsync(resized, cancellationToken);
+
+        await Assert.That(response.StatusCode).IsEqualTo(HttpStatusCode.OK);
+        await Assert.That(response.Headers.CacheControl?.MaxAge).IsEqualTo(TimeSpan.FromDays(365));
+    }
+
+    [Test]
     public async Task Get_Home_AllLocalImagesLoad(CancellationToken cancellationToken)
     {
         (_, string body) = await Http.GetAsync("/", cancellationToken);
