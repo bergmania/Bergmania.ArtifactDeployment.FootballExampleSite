@@ -9,11 +9,11 @@
     <div class="fc-wrap fc-footer__grid">
         <section>
             <h2>@home.NewsletterTitle</h2>
-            @if (home.NewsletterForm is Guid newsletterForm)
+            @if (home.NewsletterForm is not null)
             {
-                <div class="fc-form">
-                    @await Component.InvokeAsync("RenderForm", new { formId = newsletterForm, theme = "default", includeScripts = true })
-                </div>
+                @* Loaded by club.js from the club's home page in this language (Views/newsletterForm.cshtml), so this page carries
+                   no anti-forgery token and can be output cached. club.js points the form at the page the visitor is on. *@
+                <div id="fc-newsletter" class="fc-form fc-form--lazy" data-lazy-form="@(home.Url(mode: UrlMode.Relative))newsletterForm" aria-busy="true"></div>
             }
             @if (home.Sponsors?.Any() == true)
             {

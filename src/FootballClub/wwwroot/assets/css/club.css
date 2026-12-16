@@ -402,6 +402,7 @@ a.fc-result:hover { color: var(--ink); box-shadow: var(--shadow); transform: tra
 .fc-check input { width: 18px; height: 18px; margin-top: 3px; accent-color: var(--pitch); }
 .fc-validation, .fc-form .field-validation-error { display: block; margin-top: 6px; color: var(--loss); font-size: .9rem; }
 .fc-form .umbraco-forms-form { padding: 0; }
+.fc-form--lazy[aria-busy="true"] { min-height: 230px; }
 .fc-form .umbraco-forms-form fieldset { margin: 0; padding: 0; border: 0; }
 .fc-form .umbraco-forms-field { margin-bottom: 18px; }
 .fc-form .umbraco-forms-field-wrapper { margin: 0; }

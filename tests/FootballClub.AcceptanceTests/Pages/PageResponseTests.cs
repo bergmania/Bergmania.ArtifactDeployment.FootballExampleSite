@@ -59,6 +59,42 @@ public sealed partial class PageResponseTests
     [GeneratedRegex("""<(?:a|link)\b[^>]*?(?:href="(?<href>[^"]*)"[^>]*?hreflang=|hreflang="[^"]*"[^>]*?href="(?<href>[^"]*)")""")]
     private static partial Regex HreflangHref();
 
+    /// <summary>
+    /// Pages without a form of their own must not set a cookie or forbid storing, or the output cache (and anything
+    /// in front of the site) cannot keep them. The footer's newsletter form is fetched separately for that reason.
+    /// </summary>
+    [Test]
+    [MethodDataSource(nameof(PagesWithoutForms))]
+    public async Task Get_PageWithoutForm_IsCacheable(string path, CancellationToken cancellationToken)
+    {
+        (HttpResponseMessage response, string body) = await Http.GetAsync(path, cancellationToken);
+
+        await Assert.That(response.StatusCode).IsEqualTo(HttpStatusCode.OK);
+        await Assert.That(response.Headers.Contains("Set-Cookie")).IsFalse();
+        await Assert.That(response.Headers.CacheControl?.NoStore ?? false).IsFalse();
+        await Assert.That(body).DoesNotContain("__RequestVerificationToken");
+        await Assert.That(body).Contains("data-lazy-form=");
+    }
+
+    [Test]
+    [Arguments("/newsletterForm", "Tilmeld")]
+    [Arguments("/en/newsletterForm", "Sign up")]
+    public async Task Get_NewsletterFragment_RendersFormForTheLanguage(string path, string submitLabel, CancellationToken cancellationToken)
+    {
+        (HttpResponseMessage response, string body) = await Http.GetAsync(path, cancellationToken);
+
+        await Assert.That(response.StatusCode).IsEqualTo(HttpStatusCode.OK);
+        await Assert.That(response.Headers.TryGetValues("X-Robots-Tag", out IEnumerable<string>? robots) && robots.Contains("noindex")).IsTrue();
+        await Assert.That(body).Contains("umbraco-forms-form");
+        await Assert.That(body).Contains("__RequestVerificationToken");
+        await Assert.That(body).Contains($"value=\"{submitLabel}\"");
+        await Assert.That(body).DoesNotContain("<html");
+    }
+
+    public static IEnumerable<Func<string>> PagesWithoutForms() =>
+        new[] { "/", "/om-klubben/", "/holdet/", "/kampprogram/", "/resultater/", "/nyheder/", "/en/", "/en/news/" }
+            .Select(path => (Func<string>)(() => path));
+
     [Test]
     public async Task Get_UnknownPage_ReturnsNotFoundWithSiteLayout(CancellationToken cancellationToken)
     {

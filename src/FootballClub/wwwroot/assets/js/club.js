@@ -177,4 +177,53 @@
             dialog.showModal();
         });
     }
+
+    // Lazy forms: the footer's newsletter form comes from <club home>/newsletterForm, so the page itself carries no
+    // anti-forgery token and can be output cached. The form would post back to the fragment's URL, so it is pointed
+    // at the page, with the holder's id as the fragment: after the submit the browser scrolls back to it, which loads
+    // the thank-you message into view. Scripts in fetched HTML don't run, so the Forms script is loaded here once and then told to pick
+    // up the new form. It is only fetched when the footer comes near the viewport, so a visit that never scrolls
+    // that far costs the server nothing beyond the cached page.
+    const loadForm = async holder => {
+        const url = new URL(holder.dataset.lazyForm, location.href);
+        if (url.origin !== location.origin) return;
+        try {
+            const response = await fetch(url, { credentials: "same-origin" });
+            if (!response.ok) return;
+            const template = document.createElement("template");
+            template.innerHTML = await response.text();
+            const scripts = Array.from(template.content.querySelectorAll("script"));
+            scripts.forEach(script => script.remove());
+            template.content.querySelectorAll("form").forEach(form => form.setAttribute("action", `${location.pathname}#${holder.id}`));
+            holder.replaceChildren(template.content);
+            holder.removeAttribute("aria-busy");
+
+            const reinitialize = () =>
+                document.dispatchEvent(new CustomEvent("umbracoFormsReinitialize", { detail: { element: holder } }));
+            const formsScript = scripts
+                .map(script => script.getAttribute("src"))
+                .find(src => src?.startsWith("/App_Plugins/UmbracoForms/"));
+            if (window.UmbracoForms || !formsScript) {
+                reinitialize();
+                return;
+            }
+            const script = document.createElement("script");
+            script.src = formsScript;
+            script.addEventListener("load", reinitialize);
+            document.head.append(script);
+        } catch {
+            // The page works without the newsletter form.
+        }
+    };
+    const lazyForms = document.querySelectorAll("[data-lazy-form]");
+    if ("IntersectionObserver" in window) {
+        const observer = new IntersectionObserver(entries => entries.forEach(entry => {
+            if (!entry.isIntersecting) return;
+            observer.unobserve(entry.target);
+            loadForm(entry.target);
+        }), { rootMargin: "600px 0px" });
+        lazyForms.forEach(holder => observer.observe(holder));
+    } else {
+        lazyForms.forEach(loadForm);
+    }
 })();

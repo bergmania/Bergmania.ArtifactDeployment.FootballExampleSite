@@ -1,0 +1,17 @@
+﻿@inherits UmbracoViewPage
+@using FootballClub.Features.Site
+@*
+    The footer's newsletter form on its own, fetched by club.js as <club home>/newsletterForm (routed by
+    NewsletterFormContentFinder). A form carries an anti-forgery token, so a page that included it could never be
+    output cached; this way the page is cached and only this small fragment is rendered, when the footer comes into
+    view. club.js points the form at the page the visitor is on, so they stay where they signed up.
+*@
+@{
+    Layout = null;
+    Context.Response.Headers["X-Robots-Tag"] = "noindex";
+    Home home = Model.Home();
+}
+@if (home.NewsletterForm is Guid newsletterForm)
+{
+    @await Component.InvokeAsync("RenderForm", new { formId = newsletterForm, theme = "default", includeScripts = true })
+}
