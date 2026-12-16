@@ -17,9 +17,4 @@
     <PackageReference Include="CommunityToolkit.Aspire.Hosting.Mailpit" />
   </ItemGroup>
 
-  <ItemGroup>
-    <!-- Builds the site with the AppHost. PrivateAssets keeps the site's packages from flowing on to the tests. -->
-    <ProjectReference Include="..\FootballClub\FootballClub.csproj" PrivateAssets="all" />
-  </ItemGroup>
-
 </Project>
