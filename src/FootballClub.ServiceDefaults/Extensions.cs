@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Diagnostics.HealthChecks;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Diagnostics.HealthChecks;
 using Microsoft.Extensions.Logging;
@@ -30,7 +31,7 @@ public static class Extensions
     public static TBuilder ConfigureOpenTelemetry<TBuilder>(this TBuilder builder) where TBuilder : IHostApplicationBuilder
     {
         // Only send telemetry where someone collects it: the AppHost sets the endpoint, Umbraco Cloud does not.
-        if (string.IsNullOrWhiteSpace(builder.Configuration["OTEL_EXPORTER_OTLP_ENDPOINT"]))
+        if (!IsRunningUnderAppHost(builder.Configuration))
         {
             return builder;
         }
@@ -67,12 +68,13 @@ public static class Extensions
     }
 
     /// <summary>
-    /// Maps /health and /alive in Development only. Health endpoints on a public site can leak details, see
-    /// https://aka.ms/aspire/healthchecks.
+    /// Maps /health and /alive only when the site runs under the Aspire AppHost, which sets the OTLP endpoint.
+    /// Not on Development alone: Umbraco Cloud's dev environment runs as Development and is public. Health
+    /// endpoints on a public site can leak details, see https://aka.ms/aspire/healthchecks.
     /// </summary>
     public static WebApplication MapDefaultEndpoints(this WebApplication app)
     {
-        if (app.Environment.IsDevelopment())
+        if (IsRunningUnderAppHost(app.Configuration))
         {
             app.MapHealthChecks(HealthEndpointPath);
             app.MapHealthChecks(AlivenessEndpointPath, new HealthCheckOptions
@@ -83,4 +85,7 @@ public static class Extensions
 
         return app;
     }
+
+    private static bool IsRunningUnderAppHost(IConfiguration configuration) =>
+        !string.IsNullOrWhiteSpace(configuration["OTEL_EXPORTER_OTLP_ENDPOINT"]);
 }

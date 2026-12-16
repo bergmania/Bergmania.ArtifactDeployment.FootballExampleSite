@@ -49,7 +49,7 @@ To start over with an empty database, stop the AppHost and remove the `sql-*` an
 |---|---|
 | `src/FootballClub` | The Umbraco site. Code lives in feature folders under `Features/`. |
 | `src/FootballClub.AppHost` | The Aspire AppHost for local development: SQL Server, Azurite, Mailpit and the site. Never deployed. |
-| `src/FootballClub.ServiceDefaults` | OpenTelemetry and health checks for the Aspire dashboard. Sends nothing on Umbraco Cloud. |
+| `src/FootballClub.ServiceDefaults` | OpenTelemetry and health checks for the Aspire dashboard. Only active under the AppHost, never on Umbraco Cloud. |
 | `src/FootballClub/uSync/v17` | Schema, content, dictionary and media items. |
 | `src/FootballClub/wwwroot/media` | The media files. uSync carries the items, not the files, so they ship with the artifact. |
 | `tests/FootballClub.AcceptanceTests` | TUnit + Playwright tests that run against a deployed site. |
