@@ -110,6 +110,10 @@ jobs:
           if [ -z "$previewUrl" ]; then
             echo "::error::Dev has no deployment slot. Turn it on for dev in the Umbraco Cloud portal."; exit 1
           fi
+          # It ends up in other jobs' inputs, so only let a plain https origin through.
+          if ! [[ "$previewUrl" =~ ^https://[A-Za-z0-9.-]+/?$ ]]; then
+            echo "::error::Unexpected slot address from Cloud: '$previewUrl'"; exit 1
+          fi
           echo "previewUrl=$previewUrl" >> "$GITHUB_OUTPUT"
 
       # The site doesn't use Umbraco Deploy, so there is no schema to extract (and the step fails on Cloud today).

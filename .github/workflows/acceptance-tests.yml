@@ -53,8 +53,10 @@ jobs:
         run: pwsh tests/FootballClub.AcceptanceTests/bin/Release/net10.0/playwright.ps1 install --with-deps chromium
 
       - name: Check the addresses
+        env:
+          SITE_URL: ${{ inputs.site-url }}
         run: |
-          if [ -z "${{ inputs.site-url }}" ]; then
+          if [ -z "$SITE_URL" ]; then
             echo "No club address to test. Set the repository variable for this environment's club hostname (see the README)."; exit 1
           fi
 
@@ -65,9 +67,10 @@ jobs:
       - name: Wait for the site
         env:
           SMOKE: ${{ inputs.smoke }}
+          SITE_URL: ${{ inputs.site-url }}
         run: |
           for i in $(seq 1 72); do
-            body=$(curl -s -w '\n%{http_code}' "${{ inputs.site-url }}/" || true)
+            body=$(curl -s -w '\n%{http_code}' "$SITE_URL/" || true)
             code=$(printf '%s' "$body" | tail -n1)
             if [ "$code" = "200" ]; then
               [ "$SMOKE" = "true" ] && exit 0
