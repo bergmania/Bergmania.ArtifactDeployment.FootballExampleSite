@@ -1,5 +1,6 @@
-# Every push to main: build, upload one artifact, deploy it to dev and test it there. The same artifact can then go
-# on to live, after a manual approval in the run's graph ("Review deployments"):
+# Every push to main: build, upload one artifact, deploy it to dev's deployment slot, smoke test the slot, swap it into
+# dev and test dev. The same artifact can then go on to live, after a manual approval in the run's graph
+# ("Review deployments"):
 #   live-slot:   deploy to live's deployment slot and test the slot while live keeps serving the old version.
 #                Green tests wait for one more approval on "live" to swap; red tests reject the slot.
 #   live-direct-with-downtime: deploy straight to live after a 15 second countdown, for breaking changes where old
@@ -69,8 +70,12 @@ jobs:
           echo "artifactId=$artifactId" >> "$GITHUB_OUTPUT"
           echo "Artifact \`$artifactId\` from \`${GITHUB_SHA::7}\`" >> "$GITHUB_STEP_SUMMARY"
 
-  deploy-dev:
-    name: Deploy to dev
+  # ---- Dev through its deployment slot ------------------------------------------------------------------------------
+  # Same steps as live via slot, without approvals: deploy to the slot, smoke test it, swap, then run the full suite.
+  # Red slot tests reject the slot and dev keeps the version it had.
+
+  deploy-dev-slot:
+    name: Dev via slot
     needs: upload
     runs-on: ubuntu-latest
     # One deployment per environment at a time; a newer push waits instead of cancelling a running deployment.
@@ -79,7 +84,10 @@ jobs:
       cancel-in-progress: false
     environment:
       name: dev
-      url: ${{ vars.DEV_URL }}
+      url: ${{ steps.slot.outputs.previewUrl }}
+    outputs:
+      deploymentId: ${{ steps.deploy.outputs.deploymentId }}
+      previewUrl: ${{ steps.slot.outputs.previewUrl }}
     env:
       UMBRACO_CLOUD_API_KEY: ${{ secrets.UMBRACO_CLOUD_API_KEY }}
       UMBRACO_CLOUD_PROJECT_ID: ${{ vars.UMBRACO_CLOUD_PROJECT_ID }}
@@ -93,23 +101,97 @@ jobs:
       - name: Restore the Umbraco CLI
         run: dotnet tool restore
 
+      # Cloud names the slot's address, so no repository variable has to be kept in step with it.
+      - name: Find the slot
+        id: slot
+        shell: bash
+        run: |
+          previewUrl=$(dotnet umbraco cloud environments list -o json | jq -r '.environments[] | select(.alias == "dev") | .deploymentSlot.previewUrl // empty')
+          if [ -z "$previewUrl" ]; then
+            echo "::error::Dev has no deployment slot. Turn it on for dev in the Umbraco Cloud portal."; exit 1
+          fi
+          echo "previewUrl=$previewUrl" >> "$GITHUB_OUTPUT"
+
       # The site doesn't use Umbraco Deploy, so there is no schema to extract (and the step fails on Cloud today).
       # The commit message is user-controlled text: pass it as data, never inline in the script.
-      - name: Deploy
+      - name: Deploy to the slot
+        id: deploy
+        shell: bash
         env:
           ARTIFACT_ID: ${{ needs.upload.outputs.artifactId }}
           MESSAGE: ${{ github.event.head_commit.message || github.sha }}
-        run: >
-          dotnet umbraco cloud deployments create
-          --artifact-id "$ARTIFACT_ID"
-          --environment dev
-          --message "$MESSAGE"
-          --no-schema-extraction
-          --no-progress
+        run: |
+          deploymentId=$(dotnet umbraco cloud deployments create \
+            --artifact-id "$ARTIFACT_ID" \
+            --environment dev --slot \
+            --message "$MESSAGE" \
+            --no-schema-extraction \
+            --no-progress -o json | jq -r .deploymentId)
+          echo "deploymentId=$deploymentId" >> "$GITHUB_OUTPUT"
+
+  test-dev-slot:
+    name: Test the dev slot
+    needs: deploy-dev-slot
+    uses: ./.github/workflows/acceptance-tests.yml
+    with:
+      # Like the live slot, it only answers on its own Cloud hostname, so this is the setup guide smoke test.
+      site-url: ${{ needs.deploy-dev-slot.outputs.previewUrl }}
+      no-club-url: ${{ needs.deploy-dev-slot.outputs.previewUrl }}
+      smoke: true
+      allow-writes: false
+
+  swap-dev:
+    name: Swap slot into dev
+    needs: [deploy-dev-slot, test-dev-slot]
+    runs-on: ubuntu-latest
+    environment:
+      name: dev
+      url: ${{ vars.DEV_CLUB_URL }}
+    env:
+      UMBRACO_CLOUD_API_KEY: ${{ secrets.UMBRACO_CLOUD_API_KEY }}
+      UMBRACO_CLOUD_PROJECT_ID: ${{ vars.UMBRACO_CLOUD_PROJECT_ID }}
+    steps:
+      - uses: actions/checkout@v6
+
+      - uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Restore the Umbraco CLI
+        run: dotnet tool restore
+
+      # Only swap the deployment that was tested.
+      - name: Swap
+        env:
+          DEPLOYMENT_ID: ${{ needs.deploy-dev-slot.outputs.deploymentId }}
+        run: dotnet umbraco cloud deployments swap -e dev --deployment-id "$DEPLOYMENT_ID" --no-progress
+
+  reject-dev-slot:
+    name: Reject the dev slot
+    if: always() && needs.deploy-dev-slot.result == 'success' && needs.test-dev-slot.result != 'success'
+    needs: [deploy-dev-slot, test-dev-slot]
+    runs-on: ubuntu-latest
+    env:
+      UMBRACO_CLOUD_API_KEY: ${{ secrets.UMBRACO_CLOUD_API_KEY }}
+      UMBRACO_CLOUD_PROJECT_ID: ${{ vars.UMBRACO_CLOUD_PROJECT_ID }}
+    steps:
+      - uses: actions/checkout@v6
+
+      - uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Restore the Umbraco CLI
+        run: dotnet tool restore
+
+      - name: Reject
+        env:
+          DEPLOYMENT_ID: ${{ needs.deploy-dev-slot.outputs.deploymentId }}
+        run: dotnet umbraco cloud deployments reject -e dev --deployment-id "$DEPLOYMENT_ID" --no-progress
 
   test-dev:
     name: Test dev
-    needs: deploy-dev
+    needs: swap-dev
     uses: ./.github/workflows/acceptance-tests.yml
     with:
       site-url: ${{ vars.DEV_CLUB_URL }}

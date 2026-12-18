@@ -63,13 +63,17 @@ One workflow, `pipeline.yml`, takes every push to `main` from build to live. Liv
 ```mermaid
 flowchart LR
     push[Push to main] --> build[Build] --> upload[Upload artifact]
-    upload --> dev[Deploy to dev] --> testdev[Tests on dev]
+    upload --> devslot[Deploy to dev slot] --> testdevslot[Smoke test on dev slot]
+    testdevslot -- pass --> devswap[Swap into dev] --> testdev[Tests on dev]
+    testdevslot -- fail --> devreject[Reject dev slot]
     testdev --> gslot{{Approve live-slot}} --> slot[Deploy to live slot] --> testslot[Tests on slot]
     testslot -- pass --> gswap{{Approve live}} --> swap[Swap] --> testlive[Tests on live]
     testslot -- fail --> reject[Reject slot]
     testdev --> gdirect{{Approve live-direct-with-downtime}} --> wait[15 s to cancel] --> live[Deploy to live] --> testlive
     testlive -- fail --> grollback{{Approve live-rollback}} --> rollback[New run: previous artifact via slot]
 ```
+
+Dev goes through its own deployment slot without any approval: the artifact lands on dev's slot, the setup guide smoke test runs against the slot's preview URL, and a green result swaps it into dev. A red result rejects the slot, so dev keeps the version it had and the run stops before live. The pipeline asks Cloud for the slot's address, so it needs no variable for it. Then the full suite, writes included, runs against dev.
 
 After the dev tests pass, the run waits with two boxes in its graph: **Live via slot** and **Live direct (downtime)**. Click **Review deployments**, approve the way you want and reject the other one. Leave both waiting if the build should stay on dev; a later run doesn't need them.
 
@@ -78,7 +82,7 @@ After the dev tests pass, the run waits with two boxes in its graph: **Live via 
 
 Either way, the read-only tests run against live at the end. If they fail, a **Roll back live** box waits for approval on `live-rollback`. Approving it starts **Promote an artifact to live (manual)** with the artifact live ran before, through the slot, so the rollback has no downtime. That new run asks for its own approvals and tests the old version on the slot before it swaps back. Rejecting the unused way marks the run as failed in GitHub; look at the jobs to see what actually happened. Pull requests only build.
 
-The slot shares live's database and media storage, so the tests never create data there. Anything that runs at startup, such as the media file sync, already touches live while the slot boots.
+Each slot shares its environment's database and media storage, so the tests never create data there. Anything that runs at startup, such as the media file sync, already touches that environment while the slot boots.
 
 To promote an older artifact, for example to roll back, run **Promote an artifact to live (manual)** (`promote-live.yml`) from the Actions tab with the artifact ID and a mode.
 
