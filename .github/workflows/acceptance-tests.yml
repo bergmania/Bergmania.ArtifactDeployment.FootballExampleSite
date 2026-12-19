@@ -60,28 +60,20 @@ jobs:
             echo "No club address to test. Set the repository variable for this environment's club hostname (see the README)."; exit 1
           fi
 
-      # A deployment can report done a little before the site answers; wait for the home page first.
-      # On a new environment uSync imports the clubs in the background after startup. Until the club under test has
-      # its home page and its upcoming matches (the deepest content, so imported last), it shows the setup guide or
-      # a page without the next match. The smoke test only needs the setup guide, so it waits for the site to answer.
+      # A deployment can report done a little before the site is ready. Umbraco's readiness endpoint answers 200
+      # once the runtime is running and content routing is ready, and 503 before that. Umbraco Cloud's
+      # Cloudflare worker uses the same endpoint to decide when to stop showing its error page.
       - name: Wait for the site
         env:
-          SMOKE: ${{ inputs.smoke }}
           SITE_URL: ${{ inputs.site-url }}
         run: |
           for i in $(seq 1 72); do
-            body=$(curl -s -w '\n%{http_code}' "$SITE_URL/" || true)
-            code=$(printf '%s' "$body" | tail -n1)
-            if [ "$code" = "200" ]; then
-              [ "$SMOKE" = "true" ] && exit 0
-              if printf '%s' "$body" | grep -q 'data-countdown'; then exit 0; fi
-              echo "Home page answered 200 without the next match yet (content still importing?), waiting"
-            else
-              echo "Home page answered $code, waiting"
-            fi
+            code=$(curl -s -o /dev/null -w '%{http_code}' --max-time 10 "$SITE_URL/umbraco/api/health/ready" || true)
+            [ "$code" = "200" ] && exit 0
+            echo "Readiness answered $code, waiting"
             sleep 10
           done
-          echo "The site did not show the club with its next match in time"; exit 1
+          echo "The site did not report ready in time"; exit 1
 
       - name: Run the tests
         env:
