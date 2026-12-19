@@ -97,6 +97,7 @@ In the GitHub repository settings:
    - `LIVE_URL`: live's Cloud hostname, for the same check on live.
    - `LIVE_SLOT_URL`: the slot's preview URL, for example `https://prewarm-<project>.<region>.umbraco.io`. The slot only answers there, so it only gets the setup guide tests as a smoke test before the swap.
    - `DEV_CLUB_URL` and `LIVE_CLUB_URL`: one club's own hostname on dev and on live, `https://havnebyen-fc.clubs.dev.cloud.bergmania.dk` and `https://havnebyen-fc.clubs.cloud.bergmania.dk`. The full suite runs against it. Every club is equal, so any club with a hostname on that environment will do. The tests fail with a message until these are set.
+   - `DEV_SECOND_CLUB_URL` (optional): another club's hostname on dev, for example `https://egeby-fc.clubs.dev.cloud.bergmania.dk`. The tests that span two clubs, such as joining a second club with an existing account, are skipped without it.
 3. **Environments** `dev`, `live-slot`, `live-direct-with-downtime`, `live` and `live-rollback`, each limited to the `main` branch. Add yourself as a required reviewer on the four live ones. Those approvals are the manual guard before anything reaches production.
 
 The pipeline deploys with `--no-schema-extraction` because the site doesn't use Umbraco Deploy.
@@ -190,7 +191,7 @@ To include a club in the acceptance tests, set `CLUB_SITE_URL` as well, for exam
 - **Colours:** the home node's "Primary colour" and "Accent colour" (Settings tab) override `--pitch` and `--coral` in `club.css`. Only `#rrggbb` values are used.
 - **Media:** every club has a root media folder with its own name, holding its crest and a copy of each image the site uses. Each copy has its own file under `wwwroot/media/club-media/<club>`, so deleting one club's media never removes a file another club shows. About 45 MB for 100 clubs.
 - **Editors:** at startup and when a club's root is saved, `Features/Clubs` makes a "<club> editors" user group whose content start node is that club and whose media start node is the club's own root media folder (found by a key derived from the club's key, and created when missing; without a usable folder the group loses the Media section rather than see every club's media), with the Editors group's sections and permissions. Add a user to the group and they see only their own club and its media.
-- **Shared:** document types, templates, dictionary, forms, the opponent clubs and their crests, members and the "Club Members" group. A member can sign in on every club's site and open its members' area.
+- **Shared:** document types, templates, dictionary, forms, the opponent clubs and their crests, and member accounts. One account signs in on every club's site, but each club has its own member group (for example "Havnebyen FC members"), and a club's members' area only opens for its group. Registering on a club puts the account in that club's group; a signed-in member of another club is offered to join on the login page. The groups and the access rules are made in code (`Features/Members`), since uSync doesn't carry them.
 
 If a startup import is stopped halfway, uSync keeps its startup status as running and skips every later startup import ("Startup is already running"). Run the import from the uSync dashboard instead.
 

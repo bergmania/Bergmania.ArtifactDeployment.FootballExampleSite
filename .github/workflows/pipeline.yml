@@ -200,6 +200,7 @@ jobs:
     with:
       site-url: ${{ vars.DEV_CLUB_URL }}
       no-club-url: ${{ vars.DEV_URL }}
+      club-url: ${{ vars.DEV_SECOND_CLUB_URL }}
       allow-writes: true
 
   # ---- Live through the deployment slot ----------------------------------------------------------------------------

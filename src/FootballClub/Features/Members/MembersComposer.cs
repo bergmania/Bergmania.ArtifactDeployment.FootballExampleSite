@@ -11,6 +11,8 @@ public sealed class MembersComposer : IComposer
     public void Compose(IUmbracoBuilder builder)
     {
         builder.Services.AddTransient<MembersAreaProtector>();
+        builder.Services.AddTransient<ClubMemberGroups>();
+        builder.Services.AddTransient<MembershipTexts>();
         builder
             .AddNotificationAsyncHandler<UmbracoApplicationStartedNotification, ProtectMembersAreaHandler>()
             .AddNotificationAsyncHandler<ContentPublishingNotification, ProtectMembersAreaHandler>()

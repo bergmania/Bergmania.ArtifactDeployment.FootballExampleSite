@@ -3,6 +3,7 @@
 @using Umbraco.Cms.Web.Website.Controllers
 @using Umbraco.Cms.Web.Common.Models
 @inject IMemberManager MemberManager
+@inject FootballClub.Features.Members.ClubMemberGroups ClubMemberGroups
 @{
     Layout = "master.cshtml";
     Home home = Model.Home();
@@ -20,7 +21,11 @@
         <div class="fc-member">
             <div class="fc-panel">
                     <p class="fc-lead">@Model.Intro</p>
-                    @if (MemberManager.IsLoggedIn())
+                    @if (MemberManager.IsLoggedIn() && !await ClubMemberGroups.IsCurrentMemberInClubAsync(home.Key))
+                    {
+                        <partial name="Members/JoinClub" model="new FootballClub.Features.Members.JoinClubModel(home, redirectUrl)" />
+                    }
+                    else if (MemberManager.IsLoggedIn())
                     {
                         <p>@Label("Member.AlreadyLoggedIn")</p>
                         <a class="fc-btn" href="@redirectUrl">@Label("Common.Continue")</a>

@@ -1,0 +1,11 @@
+@model FootballClub.Features.Members.JoinClubModel
+@using FootballClub.Features.Members
+@inject MembershipTexts Texts
+@* Shown on the login page when Umbraco renders it in place of a members' page the member's account can't open yet. *@
+<div class="fc-join" data-join-club>
+    <p>@Texts.Get(MembershipTexts.JoinIntro, Model.Home.Name)</p>
+    @using (Html.BeginUmbracoForm<ClubMembershipController>("HandleJoin", new { redirectUrl = Model.RedirectUrl }))
+    {
+        <button type="submit" class="fc-btn">@Texts.Get(MembershipTexts.Join)</button>
+    }
+</div>

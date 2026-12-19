@@ -54,4 +54,65 @@ public sealed class MemberJourneyTests : SitePageTest
         await Page.WaitForURLAsync(new System.Text.RegularExpressions.Regex("/medlemsomraade/$"), SlowServerRoundTrip);
         await Expect(Page.Locator(".fc-notice")).ToBeVisibleAsync();
     }
+
+    /// <summary>
+    /// An account works on every club, but another club's members' area only opens after the member joins it.
+    /// </summary>
+    [Test]
+    [SkipUnlessWritesAllowed]
+    [SkipUnlessClubSiteSet]
+    public async Task LoginOnOtherClub_MemberOfOneClub_MustJoinBeforeMembersArea()
+    {
+        (string email, string password) = await RegisterAsync();
+        Uri otherMembersArea = new(TestSettings.ClubUrl!, "/medlemsomraade/");
+
+        await Page.GotoAsync(otherMembersArea.ToString());
+        await Page.Locator("#loginModel_Username").FillAsync(email);
+        await Page.Locator("#loginModel_Password").FillAsync(password);
+        await Page.Locator(".fc-panel form [type=submit]").ClickAsync();
+
+        await Expect(Page.Locator("[data-join-club]")).ToBeVisibleAsync(new() { Timeout = 30_000 });
+        await Expect(Page.Locator(".fc-notice")).ToHaveCountAsync(0);
+
+        await Page.Locator("[data-join-club] [type=submit]").ClickAsync();
+
+        await Page.WaitForURLAsync(otherMembersArea.ToString(), SlowServerRoundTrip);
+        await Expect(Page.Locator(".fc-notice")).ToBeVisibleAsync();
+    }
+
+    [Test]
+    [SkipUnlessWritesAllowed]
+    [SkipUnlessClubSiteSet]
+    public async Task Register_EmailFromOtherClub_AsksToLogInInstead()
+    {
+        (string email, string password) = await RegisterAsync();
+
+        await Page.GotoAsync(new Uri(TestSettings.ClubUrl!, "/bliv-medlem/").ToString());
+        await Page.Locator("#registerModel_Name").FillAsync("Acceptance Test");
+        await Page.Locator("#registerModel_Email").FillAsync(email);
+        await Page.Locator("#registerModel_Password").FillAsync(password);
+        await Page.Locator("#registerModel_ConfirmPassword").FillAsync(password);
+        await Page.Locator(".fc-panel form [type=submit]").ClickAsync();
+
+        await Expect(Page.Locator(".fc-validation").First).ToContainTextAsync("Log ind");
+        await Expect(Page.Locator(".fc-utility form button")).ToHaveCountAsync(0);
+    }
+
+    /// <summary>Registers a new member on the club under SITE_URL and waits for its members' area.</summary>
+    private async Task<(string Email, string Password)> RegisterAsync()
+    {
+        string email = $"acceptance-{Guid.NewGuid():N}@example.test";
+        string password = $"Acc-{Guid.NewGuid():N}!9";
+
+        await Page.GotoAsync("/bliv-medlem/");
+        await Page.Locator("#registerModel_Name").FillAsync("Acceptance Test");
+        await Page.Locator("#registerModel_Email").FillAsync(email);
+        await Page.Locator("#registerModel_Password").FillAsync(password);
+        await Page.Locator("#registerModel_ConfirmPassword").FillAsync(password);
+        await Page.Locator(".fc-panel form [type=submit]").ClickAsync();
+        await Page.WaitForURLAsync(new System.Text.RegularExpressions.Regex("/medlemsomraade/$"), SlowServerRoundTrip);
+        await Expect(Page.Locator(".fc-notice")).ToBeVisibleAsync();
+
+        return (email, password);
+    }
 }

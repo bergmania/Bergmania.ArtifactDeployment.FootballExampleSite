@@ -13,6 +13,11 @@ on:
         required: false
         type: string
         default: ''
+      club-url:
+        description: A second club on the same install, for the tests that span two clubs. They are skipped without it.
+        required: false
+        type: string
+        default: ''
       smoke:
         description: Only check that the site is up through the setup guide on no-club-url. For the live slot, which only answers on its Cloud hostname.
         required: false
@@ -79,6 +84,7 @@ jobs:
         env:
           SITE_URL: ${{ inputs.site-url }}
           NO_CLUB_SITE_URL: ${{ inputs.no-club-url }}
+          CLUB_SITE_URL: ${{ inputs.club-url }}
           SITE_ALLOW_WRITES: ${{ inputs.allow-writes }}
         run: >
           dotnet run --project tests/FootballClub.AcceptanceTests -c Release --no-build --
