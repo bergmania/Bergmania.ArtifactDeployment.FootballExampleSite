@@ -8,7 +8,7 @@ The club, players, sponsors and results are fictional. The design, styles, scrip
 
 - **Umbraco 17.8** on .NET 10, with every text editable in the backoffice (content or dictionary items).
 - **uSync** as the source of truth for document types, content, dictionary, media items, forms and automations.
-- **Umbraco Forms** for the contact form and the newsletter signup, and **Umbraco Automate** for what happens after a signup.
+- **Umbraco Forms** for the contact form and the newsletter signup, and **Umbraco Automate** for what happens after a submission: each club gets its own copy by email.
 - **Members**: register, log in, log out and a protected members area.
 - **Map** on the contact page with [Bergmania.OpenStreetMap](https://github.com/bergmania/Bergmania.OpenStreetMap).
 - **Front end** without a framework: one stylesheet (`club.css`), one small script (`club.js`) and inline [Lucide](https://lucide.dev) icons. Assets get a cache buster and a one-year immutable cache.
@@ -104,7 +104,7 @@ The pipeline deploys with `--no-schema-extraction` because the site doesn't use 
 
 ### Content changes and uSync
 
-uSync imports settings (document types, data types and so on) at every startup, but content, dictionary items, media items and forms only on the first boot of an empty database. That keeps editors' changes safe. When a release changes content or dictionary items, run a uSync import of those in the backoffice of each existing environment after deploying. The acceptance test `Get_Home_HasDictionaryLabels` fails when an environment is missing dictionary items.
+uSync imports settings (document types, data types and so on) at every startup, but content, dictionary items, media items, forms and automations only on the first boot of an empty database. That keeps editors' changes safe. When a release changes content, dictionary items or automations, run a uSync import of those in the backoffice of each existing environment after deploying. The acceptance test `Get_Home_HasDictionaryLabels` fails when an environment is missing dictionary items.
 
 Hostnames (Culture and Hostnames) are content too. A release that moves hostnames, such as the one that took the Cloud hostnames away from Havnebyen FC and gave them to no club, needs a full import (Media, then Content, which includes the domains) on dev after the deploy, and on live only after the swap. Until then the Cloud hostname keeps showing the club it had, and the setup guide tests fail there.
 
@@ -192,6 +192,7 @@ To include a club in the acceptance tests, set `CLUB_SITE_URL` as well, for exam
 - **Media:** every club has a root media folder with its own name, holding its crest and a copy of each image the site uses. Each copy has its own file under `wwwroot/media/club-media/<club>`, so deleting one club's media never removes a file another club shows. About 45 MB for 100 clubs.
 - **Editors:** at startup and when a club's root is saved, `Features/Clubs` makes a "<club> editors" user group whose content start node is that club and whose media start node is the club's own root media folder (found by a key derived from the club's key, and created when missing; without a usable folder the group loses the Media section rather than see every club's media), with the Editors group's sections and permissions. Add a user to the group and they see only their own club and its media.
 - **Shared:** document types, templates, dictionary, forms, the opponent clubs and their crests, and member accounts. One account signs in on every club's site, but each club has its own member group (for example "Havnebyen FC members"), and a club's members' area only opens for its group. Registering on a club puts the account in that club's group; a signed-in member of another club is offered to join on the login page. The groups and the access rules are made in code (`Features/Members`), since uSync doesn't carry them.
+- **Form emails per club:** the contact form and the newsletter signup are shared, but the Automate automations `contactSubmitted` and `newsletterSignup` send each entry to the club it was posted on. The custom action "Get club for form entry" (`Features/FormEmails`) finds the club from the page the form sat on and returns its name and the email address on its home page. A club with no email address fails the run, which shows in the automation's run log.
 
 If a startup import is stopped halfway, uSync keeps its startup status as running and skips every later startup import ("Startup is already running"). Run the import from the uSync dashboard instead.
 
