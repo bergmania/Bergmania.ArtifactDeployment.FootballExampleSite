@@ -112,6 +112,19 @@ jobs:
             --no-progress -o json | jq -r .deploymentId)
           echo "deploymentId=$deploymentId" >> "$GITHUB_OUTPUT"
 
+      # Cloud expires a slot that isn't swapped or rejected in time (120 minutes), so say when.
+      - name: Show the swap deadline
+        if: inputs.mode == 'slot'
+        shell: bash
+        env:
+          DEPLOYMENT_ID: ${{ steps.deploy.outputs.deploymentId }}
+        run: |
+          expires=$(dotnet umbraco cloud deployments status --deployment-id "$DEPLOYMENT_ID" -o json | jq -r '.swapExpiresUtc // empty' | sed -E 's/\.[0-9]+//') || true
+          [ -z "$expires" ] && exit 0
+          deadline=$(TZ=Europe/Copenhagen date -d "$expires" '+%d-%m-%Y %H:%M')
+          echo "::notice title=Swap before $deadline::Approve the swap before $deadline (Copenhagen time), or Cloud expires the slot."
+          echo "Swap before **$deadline** (Copenhagen time), or Cloud expires the slot." >> "$GITHUB_STEP_SUMMARY"
+
   test-slot:
     name: Test the slot
     if: inputs.mode == 'slot'
@@ -147,6 +160,18 @@ jobs:
 
       - name: Restore the Umbraco CLI
         run: dotnet tool restore
+
+      # An expired slot can't be swapped; fail with what to do instead of a Cloud error.
+      - name: Check the slot hasn't expired
+        shell: bash
+        env:
+          DEPLOYMENT_ID: ${{ needs.deploy.outputs.deploymentId }}
+        run: |
+          reason=$(dotnet umbraco cloud deployments status --deployment-id "$DEPLOYMENT_ID" -o json 2>/dev/null | jq -r '.failureReason // empty') || true
+          if [ "$reason" = "Expired" ]; then
+            echo "::error title=Slot expired::The slot waited too long for the swap. Run this workflow again to deploy and test it again."
+            exit 1
+          fi
 
       # Only swap the deployment that was tested.
       - name: Swap
