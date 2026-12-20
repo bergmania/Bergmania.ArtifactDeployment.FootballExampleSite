@@ -59,7 +59,8 @@ builder.AddDotnetProject(
     .WithUrl("http://havnebyen-fc.localhost:27424/", "Havnebyen FC")
     .WithUrl("http://egeby-fc.localhost:27424/", "Egeby FC")
     .WithUrl("http://localhost:27424/umbraco", "Backoffice")
-    .WithHttpHealthCheck("/health")
+    // Over http: on Linux (CI) the https development certificate isn't trusted, so an https check never passes.
+    .WithHttpHealthCheck("/health", endpointName: "http")
     .WaitFor(database)
     .WaitFor(blobs)
     .WaitFor(mailpit);
