@@ -11,7 +11,7 @@ The club, players, sponsors and results are fictional. The design, styles, scrip
 - **Umbraco Forms** for the contact form and the newsletter signup, and **Umbraco Automate** for what happens after a submission: each club gets its own copy by email.
 - **Members**: register, log in, log out and a protected members area.
 - **Map** on the contact page with [Bergmania.OpenStreetMap](https://github.com/bergmania/Bergmania.OpenStreetMap).
-- **Front end** without a framework: one stylesheet (`club.css`), one small script (`club.js`) and inline [Lucide](https://lucide.dev) icons. Assets get a cache buster and a one-year immutable cache.
+- **Front end** without a framework: one stylesheet (`club.css`, inlined minified in each page head so nothing blocks the first paint), one small script (`club.js`) and inline [Lucide](https://lucide.dev) icons. Assets get a cache buster and a one-year immutable cache. At startup Umbraco seeds all published content and media into its cache (`Umbraco:CMS:Cache` in `appsettings.json`), so a fresh deployment answers its first visitors without loading pages from the database one by one.
 - **Acceptance tests** with [TUnit](https://tunit.dev) and Playwright, run against each deployed environment.
 
 ## Run it locally
@@ -141,7 +141,7 @@ That points `SITE_URL`, `CLUB_SITE_URL` and `NO_CLUB_SITE_URL` at the local club
 
 ## Watching a swap for downtime
 
-`tools/probe/swap_probe.py` (Python 3, no packages) requests a URL four times a second and logs who answered each request: status, time, the build (from the stylesheet's cache buster) and the headers that show whether Cloudflare, IIS or the app produced the answer. Answers other than 200 also get every header and the start of the body. Cookie values are never logged.
+`tools/probe/swap_probe.py` (Python 3, no packages) requests a URL four times a second and logs who answered each request: status, time, the build (from the script's cache buster) and the headers that show whether Cloudflare, IIS or the app produced the answer. Answers other than 200 also get every header and the start of the body. Cookie values are never logged.
 
 Start it before the swap and stop it with Ctrl+C a minute after:
 

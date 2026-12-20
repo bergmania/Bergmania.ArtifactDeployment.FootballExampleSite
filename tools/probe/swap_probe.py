@@ -11,7 +11,7 @@ Usage:
   ms       total time, including reading the body
   ip       the address the connection went to
   version  the first match of --marker in the body, to tell the old and new build apart
-           (default: the stylesheet and its cache buster, e.g. "club.css?v=8e62377a")
+           (default: the script and its cache buster, e.g. "club.js?v=8e62377a")
   instance the App Service instance from the ARRAffinity cookie, when the platform sets one
   h        response headers that say where the answer came from (server, x-powered-by, ...)
 Non-200 answers also get every header and the first 2 KB of the body, so a 503 shows whether the
@@ -40,7 +40,7 @@ KEEP_HEADERS = (
     "server", "x-powered-by", "x-aspnet-version", "x-azure-ref", "x-ms-request-id", "x-cache",
     "x-served-by", "via", "age", "cf-ray", "cf-cache-status", "retry-after", "content-length",
 )
-DEFAULT_MARKER = r"/assets/css/[a-z]+\.css\?v=[^\"&]+"
+DEFAULT_MARKER = r"/assets/js/[a-z]+\.js\?v=[^\"&]+"
 
 
 def now() -> str:

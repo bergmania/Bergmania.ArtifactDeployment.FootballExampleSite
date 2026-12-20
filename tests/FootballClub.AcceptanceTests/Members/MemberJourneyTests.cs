@@ -69,9 +69,27 @@ public sealed class MemberJourneyTests : SitePageTest
         await Page.GotoAsync(otherMembersArea.ToString());
         await Page.Locator("#loginModel_Username").FillAsync(email);
         await Page.Locator("#loginModel_Password").FillAsync(password);
-        await Page.Locator(".fc-panel form [type=submit]").ClickAsync();
 
-        await Expect(Page.Locator("[data-join-club]")).ToBeVisibleAsync(new() { Timeout = 30_000 });
+        // Wait for the login post itself, so a slow sign-in under load isn't mistaken for a missing join panel, and a
+        // failed one says what the page showed instead.
+        IResponse login = await Page.RunAndWaitForResponseAsync(
+            () => Page.Locator(".fc-panel form [type=submit]").ClickAsync(),
+            r => r.Request.Method == "POST",
+            new() { Timeout = 60_000 });
+        await Assert.That(login.Status).IsLessThan(400);
+        await Page.WaitForLoadStateAsync(LoadState.DOMContentLoaded);
+
+        try
+        {
+            await Expect(Page.Locator("[data-join-club]")).ToBeVisibleAsync(new() { Timeout = 30_000 });
+        }
+        catch (PlaywrightException e)
+        {
+            string shown = await Page.Locator("main").InnerTextAsync();
+            throw new InvalidOperationException(
+                $"No join panel at {Page.Url} after the login post answered {login.Status}. The page showed: {shown[..Math.Min(shown.Length, 400)]}", e);
+        }
+
         await Expect(Page.Locator(".fc-notice")).ToHaveCountAsync(0);
 
         await Page.Locator("[data-join-club] [type=submit]").ClickAsync();
