@@ -45,6 +45,11 @@ builder.AddDotnetProject(
     // start also imports the automations, which uSync keeps in their own group, so an older database catches up.
     .WithEnvironment("uSync__Settings__FirstBootGroup", "All")
     .WithEnvironment("uSync__Settings__ImportAtStartup", "Settings,Automate")
+    // Umbraco Cloud's backoffice login only works on Cloud. Its package still needs a client ID to start, so give it
+    // a placeholder and turn it off (a fresh clone or CI has no appsettings.Local.json).
+    .WithEnvironment("Umbraco__Cloud__Identity__Enabled", "false")
+    .WithEnvironment("Umbraco__Cloud__Identity__ClientId", "00000000-0000-0000-0000-000000000000")
+    .WithEnvironment("Umbraco__Cloud__Identity__ClientSecret", "local-placeholder")
     .WithEnvironment("Umbraco__Storage__AzureBlob__Media__ConnectionString", blobs.Resource.ConnectionStringExpression)
     .WithEnvironment("Umbraco__Storage__AzureBlob__Media__ContainerName", "media")
     // A pickup directory wins over the SMTP host, so clear the one appsettings.Development.json sets.

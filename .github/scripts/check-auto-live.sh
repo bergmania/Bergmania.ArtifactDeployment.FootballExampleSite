@@ -35,7 +35,7 @@ while read -r run sha; do
   if jq -e 'index("Swap slot into live") or index("Swap anyway (slot tests failed)")' <<<"$jobs" >/dev/null \
      && ! jq -e 'index("Roll back live (after swap)")' <<<"$jobs" >/dev/null; then
     last_live=$sha
-    swapped_at=$(jq -r '[.jobs[] | select(.name == "Swap slot into live" or .name == "Swap anyway (slot tests failed)") | .completed_at] | max' <<<"$all_jobs")
+    swapped_at=$(jq -r '[.jobs[] | select(.name == "Swap slot into live" or .name == "Swap anyway (slot tests failed)") | .started_at] | min' <<<"$all_jobs")
     break
   fi
 done < <(api "actions/workflows/pipeline.yml/runs?branch=main&per_page=50" | jq -r --arg repo "$GITHUB_REPOSITORY" '.workflow_runs[]
@@ -47,7 +47,7 @@ done < <(api "actions/workflows/pipeline.yml/runs?branch=main&per_page=50" | jq 
 git merge-base --is-ancestor "$last_live" origin/main 2>/dev/null || git merge-base --is-ancestor "$last_live" "$GITHUB_SHA" \
   || auto false "Live's ${last_live::7} isn't on main: live waits for an approval."
 
-# Any manual promotion or rollback (promote-live.yml) started since that swap, finished or not, may put something
+# Any manual promotion or rollback (promote-live.yml) started since that swap began, finished or not, may put something
 # else on live: let a person look. Anything unclear counts as a promotion.
 [[ "${swapped_at:-}" =~ ^20[0-9-]+T ]] || auto false "Couldn't tell when live's ${last_live::7} was swapped in: live waits for an approval."
 promoted=$(api "actions/workflows/promote-live.yml/runs?created=>=$swapped_at&per_page=100" \
