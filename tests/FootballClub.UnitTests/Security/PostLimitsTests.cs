@@ -57,7 +57,9 @@ public sealed class PostLimitsTests
     [Arguments("GET", "/log-ind/")]
     [Arguments("HEAD", "/")]
     [Arguments("POST", "/umbraco/management/api/v1/security/back-office/login")]
-    [Arguments("POST", "/UMBRACO/api/anything")]
+    [Arguments("POST", "/UMBRACO/Management/api/v1/document")]
+    [Arguments("POST", "/umbraco/forms/management/api/v1/form")]
+    [Arguments("POST", "/umbraco/usync/management/api/v1/import")]
     public async Task CreatePostLimiter_ReadsAndBackoffice_AreNeverLimited(string method, string path)
     {
         using PartitionedRateLimiter<HttpContext> limiter = PostLimits.CreatePostLimiter(new SpamProtectionOptions { PostsPerMinute = 1 });
@@ -65,6 +67,31 @@ public sealed class PostLimitsTests
         bool[] results = [.. Enumerable.Range(0, 5).Select(_ => Acquire(limiter, Request(method, path)))];
 
         await Assert.That(results.All(acquired => acquired)).IsTrue();
+    }
+
+    [Test]
+    [Arguments("/umbraco/surface/UmbLogin/HandleLogin")]
+    [Arguments("/umbraco/forms/api/v1/entries/00000000-0000-0000-0000-000000000000")]
+    [Arguments("/umbraco/api/anything")]
+    public async Task CreatePostLimiter_PostsUnderUmbracoOutsideTheBackoffice_AreLimited(string path)
+    {
+        using PartitionedRateLimiter<HttpContext> limiter = PostLimits.CreatePostLimiter(new SpamProtectionOptions { PostsPerMinute = 1 });
+
+        Acquire(limiter, Request("POST", path));
+
+        await Assert.That(Acquire(limiter, Request("POST", path))).IsFalse();
+    }
+
+    [Test]
+    public async Task CreatePostLimiter_NoClientAddress_IsNotLimited()
+    {
+        using PartitionedRateLimiter<HttpContext> limiter = PostLimits.CreatePostLimiter(new SpamProtectionOptions { PostsPerMinute = 1 });
+        HttpContext context = Request("POST", "/log-ind/");
+        context.Connection.RemoteIpAddress = null;
+
+        Acquire(limiter, context);
+
+        await Assert.That(Acquire(limiter, context)).IsTrue();
     }
 
     [Test]
