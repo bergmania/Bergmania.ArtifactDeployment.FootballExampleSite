@@ -11,6 +11,7 @@ public sealed class SiteComposer : IComposer
     public void Compose(IUmbracoBuilder builder)
     {
         builder.Services.TryAddSingleton(TimeProvider.System);
+        builder.Services.AddSingleton<InlineStyles>();
         builder.SetContentLastChanceFinder<ErrorPageContentFinder>();
     }
 }

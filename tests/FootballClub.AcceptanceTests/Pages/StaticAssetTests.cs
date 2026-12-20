@@ -13,7 +13,6 @@ public sealed partial class StaticAssetTests
 
         string[] assets = AssetRegex().Matches(body).Select(m => m.Groups[1].Value).ToArray();
 
-        await Assert.That(assets).Contains(a => a.StartsWith("/assets/css/club.css?v=", StringComparison.Ordinal));
         await Assert.That(assets).Contains(a => a.StartsWith("/assets/js/club.js?v=", StringComparison.Ordinal));
         await Assert.That(assets).All(a => a.Contains("?v=", StringComparison.Ordinal));
     }
@@ -22,9 +21,10 @@ public sealed partial class StaticAssetTests
     public async Task Get_VersionedAsset_IsCachedForAYear(CancellationToken cancellationToken)
     {
         (_, string body) = await Http.GetAsync("/", cancellationToken);
-        string css = AssetRegex().Matches(body).Select(m => m.Groups[1].Value).First(a => a.StartsWith("/assets/css/club.css", StringComparison.Ordinal));
+        // The stylesheet is inline (InlineStyles), so the script is the versioned asset to check.
+        string script = AssetRegex().Matches(body).Select(m => m.Groups[1].Value).First(a => a.StartsWith("/assets/js/club.js", StringComparison.Ordinal));
 
-        (HttpResponseMessage response, _) = await Http.GetAsync(WebUtility.HtmlDecode(css), cancellationToken);
+        (HttpResponseMessage response, _) = await Http.GetAsync(WebUtility.HtmlDecode(script), cancellationToken);
 
         await Assert.That(response.StatusCode).IsEqualTo(HttpStatusCode.OK);
         await Assert.That(response.Headers.CacheControl?.ToString()).IsEqualTo("public, max-age=31536000, immutable");

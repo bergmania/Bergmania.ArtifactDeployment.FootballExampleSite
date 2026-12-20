@@ -56,6 +56,16 @@ public sealed partial class SeoTests
 
     [Test]
     [MethodDataSource(typeof(SitePages), nameof(SitePages.All))]
+    public async Task Get_Page_InlinesTheStylesheet(string path, CancellationToken cancellationToken)
+    {
+        (_, string body) = await Http.GetAsync(path, cancellationToken);
+
+        await Assert.That(body).Contains(".fc-wrap");
+        await Assert.That(body).DoesNotContain("/assets/css/club.css");
+    }
+
+    [Test]
+    [MethodDataSource(typeof(SitePages), nameof(SitePages.All))]
     public async Task Get_Page_HasStructuredDataForTheClub(string path, CancellationToken cancellationToken)
     {
         (_, string body) = await Http.GetAsync(path, cancellationToken);

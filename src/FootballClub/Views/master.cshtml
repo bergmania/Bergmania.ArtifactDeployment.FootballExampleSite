@@ -1,5 +1,6 @@
 ﻿@inherits UmbracoViewPage
 @using FootballClub.Features.Site
+@inject InlineStyles InlineStyles
 @{
     Home home = Model.Home();
     string? metaTitle = Model.Value<string>("metaTitle");
@@ -18,7 +19,15 @@
     <link rel="icon" href="@home.Logo?.GetCropUrl(width: 64)">
     @if (ViewData["RendersForm"] as bool? == true)
     {
-        <link rel="stylesheet" href="/App_Plugins/UmbracoForms/assets/themes/default/style.min.css" asp-append-version="true">
+        @* The form is on screen at once, so its styles come inline too. *@
+        if (InlineStyles.Get(InlineStyles.Forms) is { } formsCss)
+        {
+            <style>@Html.Raw(formsCss)</style>
+        }
+        else
+        {
+            <link rel="stylesheet" href="/App_Plugins/UmbracoForms/assets/themes/default/style.min.css" asp-append-version="true">
+        }
     }
     else
     {
@@ -26,7 +35,15 @@
         <link rel="stylesheet" href="/App_Plugins/UmbracoForms/assets/themes/default/style.min.css" asp-append-version="true" media="print" onload="this.media='all'">
         <noscript><link rel="stylesheet" href="/App_Plugins/UmbracoForms/assets/themes/default/style.min.css" asp-append-version="true"></noscript>
     }
-    <link rel="stylesheet" href="/assets/css/club.css" asp-append-version="true">
+    @* Inline, so the first paint doesn't wait for a stylesheet download (Features/Site/InlineStyles.cs). *@
+    @if (InlineStyles.Get(InlineStyles.Site) is { } siteCss)
+    {
+        <style>@Html.Raw(siteCss)</style>
+    }
+    else
+    {
+        <link rel="stylesheet" href="/assets/css/club.css" asp-append-version="true">
+    }
     @if (home.CssVariables() is { } clubColours)
     {
         <style>:root{@clubColours}</style>
