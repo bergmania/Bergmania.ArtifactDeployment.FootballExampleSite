@@ -105,12 +105,26 @@ jobs:
         run: |
           slot=""
           [ "$MODE" = "slot" ] && slot="--slot"
-          deploymentId=$(dotnet umbraco cloud deployments create \
-            --artifact-id "$ARTIFACT_ID" \
-            --environment live $slot \
-            --message "Promote $ARTIFACT_ID ($MODE)" \
-            --no-schema-extraction \
-            --no-progress -o json | jq -r .deploymentId)
+          # A deployment from another run may still be waiting for its swap. Cloud refuses a new one until it's
+          # swapped or rejected, so wait for it (up to an hour) instead of failing.
+          for attempt in $(seq 1 120); do
+            if out=$(dotnet umbraco cloud deployments create \
+                --artifact-id "$ARTIFACT_ID" \
+                --environment live $slot \
+                --message "Promote $ARTIFACT_ID ($MODE)" \
+                --no-schema-extraction \
+                --no-progress -o json 2>"$RUNNER_TEMP/deploy-error"); then
+              break
+            fi
+            cat "$RUNNER_TEMP/deploy-error" >&2
+            # The CLI may print the reason on either stream.
+            grep -q "awaiting a swap" <<<"$out $(cat "$RUNNER_TEMP/deploy-error")" || exit 1
+            [ "$attempt" = 120 ] && { echo "::error::Another deployment waited an hour for its swap."; exit 1; }
+            echo "Another deployment is waiting for its swap. Trying again in 30 seconds."
+            sleep 30
+          done
+          deploymentId=$(jq -r .deploymentId <<<"$out")
+          [[ "$deploymentId" =~ ^[0-9a-fA-F-]{36}$ ]] || { echo "::error::Cloud returned no deployment ID: $out"; exit 1; }
           echo "deploymentId=$deploymentId" >> "$GITHUB_OUTPUT"
 
       # Cloud expires a slot that isn't swapped or rejected in time (120 minutes), so say when.
