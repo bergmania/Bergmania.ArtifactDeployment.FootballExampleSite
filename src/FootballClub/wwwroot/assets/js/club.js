@@ -60,12 +60,39 @@
         slides.forEach(s => observer.observe(s));
         mark();
 
+        // Autoplay with a visible pause button (WCAG 2.2.2). Pointer or keyboard focus inside also pauses it, and
+        // it doesn't run while the carousel is off screen.
         const interval = Number(carousel.dataset.autoplay);
+        const toggleButton = controls.querySelector("[data-autoplay-toggle]");
         if (interval > 0 && !reducedMotion) {
-            let timer = setInterval(() => go(current + 1), interval);
-            const stop = () => clearInterval(timer);
-            carousel.addEventListener("pointerenter", stop);
-            carousel.addEventListener("focusin", stop);
+            let timer = 0;
+            let paused = false;
+            let hovered = false;
+            let visible = true;
+            const sync = () => {
+                const run = !paused && !hovered && visible;
+                if (run && !timer) {
+                    timer = setInterval(() => go(current + 1), interval);
+                } else if (!run && timer) {
+                    clearInterval(timer);
+                    timer = 0;
+                }
+                if (toggleButton) {
+                    toggleButton.setAttribute("aria-label", paused ? toggleButton.dataset.labelPlay : toggleButton.dataset.labelPause);
+                    toggleButton.querySelector("[data-icon-pause]").hidden = paused;
+                    toggleButton.querySelector("[data-icon-play]").hidden = !paused;
+                }
+            };
+            toggleButton?.removeAttribute("hidden");
+            toggleButton?.addEventListener("click", () => { paused = !paused; sync(); });
+            carousel.addEventListener("pointerenter", () => { hovered = true; sync(); });
+            carousel.addEventListener("pointerleave", () => { hovered = false; sync(); });
+            // Keyboard users stop it for good by moving focus into it, as before.
+            carousel.addEventListener("focusin", e => { if (e.target !== toggleButton) { paused = true; sync(); } });
+            new IntersectionObserver(([entry]) => { visible = entry.isIntersecting; sync(); }).observe(carousel);
+            sync();
+        } else {
+            toggleButton?.remove();
         }
     });
 

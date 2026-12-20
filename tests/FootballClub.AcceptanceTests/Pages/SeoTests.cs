@@ -54,8 +54,24 @@ public sealed partial class SeoTests
         await Assert.That(body).Contains("hreflang=\"x-default\"");
     }
 
+    [Test]
+    [MethodDataSource(typeof(SitePages), nameof(SitePages.All))]
+    public async Task Get_Page_HasStructuredDataForTheClub(string path, CancellationToken cancellationToken)
+    {
+        (_, string body) = await Http.GetAsync(path, cancellationToken);
+        Match script = JsonLdRegex().Match(body);
+
+        await Assert.That(script.Success).IsTrue();
+        using System.Text.Json.JsonDocument json = System.Text.Json.JsonDocument.Parse(script.Groups[1].Value);
+        string?[] types = json.RootElement.GetProperty("@graph").EnumerateArray().Select(g => g.GetProperty("@type").GetString()).ToArray();
+        await Assert.That(types).Contains("SportsTeam");
+    }
+
     private static string? Header(HttpResponseMessage response, string name) =>
         response.Headers.TryGetValues(name, out IEnumerable<string>? values) ? string.Join(", ", values) : null;
+
+    [GeneratedRegex("<script type=\"application/ld\\+json\">(.*?)</script>", RegexOptions.Singleline)]
+    private static partial Regex JsonLdRegex();
 
     [GeneratedRegex("<link rel=\"canonical\" href=\"([^\"]+)\"")]
     private static partial Regex CanonicalRegex();

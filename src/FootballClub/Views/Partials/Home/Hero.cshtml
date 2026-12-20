@@ -2,6 +2,7 @@
 @using FootballClub.Features.Site
 @{
     var slides = Model.HeroSlides?.Select(b => b.Content).OfType<HeroSlide>().ToList() ?? [];
+    bool danish = System.Globalization.CultureInfo.CurrentUICulture.TwoLetterISOLanguageName == "da";
 }
 @if (slides.Count > 0)
 {
@@ -42,6 +43,13 @@
         </div>
         <div class="fc-carousel__controls">
             <div class="fc-carousel__dots" data-label="@Umbraco.GetDictionaryValue("Common.Slide")"></div>
+            @* Shown by club.js while the slides change on their own (WCAG 2.2.2). The labels fall back until the
+               dictionary items are imported. *@
+            <button type="button" data-autoplay-toggle hidden
+                    data-label-pause="@Umbraco.GetDictionaryValueOrDefault("Common.Pause", danish ? "Sæt på pause" : "Pause")"
+                    data-label-play="@Umbraco.GetDictionaryValueOrDefault("Common.Play", danish ? "Afspil" : "Play")">
+                <span data-icon-pause>@Icons.Svg("pause")</span><span data-icon-play hidden>@Icons.Svg("play")</span>
+            </button>
             <button type="button" data-prev aria-label="@Umbraco.GetDictionaryValue("Common.Previous")">@Icons.Svg("chevron-left")</button>
             <button type="button" data-next aria-label="@Umbraco.GetDictionaryValue("Common.Next")">@Icons.Svg("chevron-right")</button>
         </div>

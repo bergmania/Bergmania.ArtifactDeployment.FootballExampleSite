@@ -1,6 +1,11 @@
 @inherits UmbracoViewPage<Home>
 @using FootballClub.Features.Site
 @{
+    // Falls back until the dictionary items are imported on an existing environment.
+    bool danish = System.Globalization.CultureInfo.CurrentUICulture.TwoLetterISOLanguageName == "da";
+    string Text(string key, string da, string en) => Umbraco.GetDictionaryValueOrDefault(key, danish ? da : en);
+}
+@{
     var rows = Model.LeagueTable?.Select(b => b.Content).OfType<TableRow>().OrderByDescending(r => r.Points).ToList() ?? [];
 }
 @if (rows.Count > 0)
@@ -15,11 +20,11 @@
                     <thead>
                         <tr>
                             <th scope="col">#</th>
-                            <th scope="col"></th>
-                            <th scope="col">@Umbraco.GetDictionaryValue("Table.WonShort")</th>
-                            <th scope="col">@Umbraco.GetDictionaryValue("Table.DrawnShort")</th>
-                            <th scope="col">@Umbraco.GetDictionaryValue("Table.LostShort")</th>
-                            <th scope="col">@Umbraco.GetDictionaryValue("Table.PointsShort")</th>
+                            <th scope="col"><span class="fc-visually-hidden">@Text("Table.Club", "Klub", "Club")</span></th>
+                            <th scope="col"><abbr title="@Text("Table.Won", "Vundne", "Won")">@Umbraco.GetDictionaryValue("Table.WonShort")</abbr></th>
+                            <th scope="col"><abbr title="@Text("Table.Drawn", "Uafgjorte", "Drawn")">@Umbraco.GetDictionaryValue("Table.DrawnShort")</abbr></th>
+                            <th scope="col"><abbr title="@Text("Table.Lost", "Tabte", "Lost")">@Umbraco.GetDictionaryValue("Table.LostShort")</abbr></th>
+                            <th scope="col"><abbr title="@Text("Table.Points", "Point", "Points")">@Umbraco.GetDictionaryValue("Table.PointsShort")</abbr></th>
                         </tr>
                     </thead>
                     <tbody>

@@ -70,3 +70,12 @@ else
 {
     <meta name="twitter:card" content="summary">
 }
+@{
+    // Umbraco's absolute URL is on the club's own hostname too, so it serves when no domain was matched.
+    string? dataOrigin = origin ?? (Uri.TryCreate(canonical, UriKind.Absolute, out Uri? canonicalUri) ? canonicalUri.GetLeftPart(UriPartial.Authority) : null);
+}
+@if (dataOrigin is not null)
+{
+    @* Written raw: Razor would encode the + in the type attribute. The JSON escapes < and >. *@
+    @Html.Raw("<script type=\"application/ld+json\">" + StructuredData.For(Model, home, dataOrigin) + "</script>")
+}

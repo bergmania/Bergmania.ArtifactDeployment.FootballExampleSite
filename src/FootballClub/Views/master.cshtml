@@ -25,8 +25,11 @@
     @await Html.PartialAsync("Site/Seo", Model, new ViewDataDictionary(ViewData) { ["Title"] = title })
     <script>document.documentElement.classList.add("fc-js")</script>
     @* Client-side validation for Umbraco Forms, shipped with the Forms package. *@
-    <script src="/App_Plugins/UmbracoForms/assets/aspnet-client-validation/dist/aspnet-validation.min.js" asp-append-version="true"></script>
+    <script src="/App_Plugins/UmbracoForms/assets/aspnet-client-validation/dist/aspnet-validation.min.js" asp-append-version="true" defer></script>
     <script src="/assets/js/club.js" asp-append-version="true" defer></script>
+    @* Prefetch a same-site page when the visitor hovers or presses on its link, so the next page starts sooner.
+       Pages are output-cached, so it costs little. Logout is a form post, which is never prefetched. *@
+    <script type="speculationrules">{"prefetch":[{"where":{"and":[{"href_matches":"/*"},{"not":{"href_matches":"/umbraco/*"}},{"not":{"selector_matches":"[target=_blank], [download]"}}]},"eagerness":"moderate"}]}</script>
     @await RenderSectionAsync("head", required: false)
 </head>
 <body>

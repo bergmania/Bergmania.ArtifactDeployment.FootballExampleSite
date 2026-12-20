@@ -318,6 +318,7 @@ a.fc-result:hover { color: var(--ink); box-shadow: var(--shadow); transform: tra
 .fc-tablewrap { color: var(--ink); overflow-x: auto; border-radius: var(--radius); background: var(--paper); box-shadow: var(--shadow); }
 .fc-table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
 .fc-table th, .fc-table td { padding: 14px 16px; text-align: center; border-bottom: 1px solid var(--line); }
+.fc-table abbr { text-decoration: none; cursor: help; }
 .fc-table th { font-size: .78rem; letter-spacing: .1em; text-transform: uppercase; color: var(--muted); background: var(--chalk); }
 .fc-table td:nth-child(2), .fc-table th:nth-child(2) { text-align: left; }
 .fc-table td:last-child { font-weight: 800; }
