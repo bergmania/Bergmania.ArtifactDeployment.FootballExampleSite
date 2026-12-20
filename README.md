@@ -71,18 +71,17 @@ flowchart LR
     testslot -- fail --> ganyway{{Approve live: swap anyway}} --> swap
     ganyway -- rejected --> reject[Reject the slot]
     testslot -- fail --> reject[Reject slot]
-    testdev --> gdirect{{Approve live-direct-with-downtime}} --> wait[15 s to cancel] --> live[Deploy to live] --> testlive
     testlive -- fail --> grollback{{Approve live-rollback}} --> rollback[New run: previous artifact via slot]
 ```
 
 Dev goes through its own deployment slot without any approval: the artifact lands on dev's slot, the setup guide smoke test runs against the slot's preview URL, and a green result swaps it into dev. A red result rejects the slot, so dev keeps the version it had and the run stops before live. The pipeline asks Cloud for the slot's address, so it needs no variable for it. Then the full suite, writes included, runs against dev.
 
-After the dev tests pass, the run waits with two boxes in its graph: **Live via slot** and **Live direct (downtime)**. Click **Review deployments**, approve the way you want and reject the other one. Leave both waiting if the build should stay on dev; a later run doesn't need them.
+After the dev tests pass, the run waits at **Live via slot**. Click **Review deployments** and approve it to go live. Leave it waiting if the build should stay on dev; a later run doesn't need it, and a run left waiting isn't marked as failed.
 
 - **Live via slot**: deploys to live's deployment slot and runs the read-only tests against the slot while live keeps serving the old version. Green tests swap at once, so the slot can't expire while it waits for someone. Red tests stop at **Swap anyway**, which waits for an approval on `live`: approve it to swap regardless (for a test you know is flaky), reject it to reject the slot. Live is untouched until the swap. Decide within about two hours, or Cloud expires the slot.
-- **Live direct (downtime)**: counts down 15 seconds, so you can still cancel the run, then deploys straight to live, which is unavailable while it restarts. Use it when the old and new code can't run side by side on the same database, for example after a breaking change to document types.
+- **Breaking changes**: when the old and new code can't run side by side on the same database, for example after a breaking change to document types, run **Promote an artifact to live (manual)** with mode `direct` and the run's artifact ID. It deploys straight to live, which is unavailable while it restarts.
 
-Either way, the read-only tests run against live at the end. If they fail, a **Roll back live** box waits for approval on `live-rollback`. Approving it starts **Promote an artifact to live (manual)** with the artifact live ran before, through the slot, so the rollback has no downtime. That new run asks for its own approvals and tests the old version on the slot before it swaps back. Rejecting the unused way marks the run as failed in GitHub; look at the jobs to see what actually happened. Pull requests only build.
+After the swap, the read-only tests run against live. If they fail, a **Roll back live** box waits for approval on `live-rollback`. Approving it starts **Promote an artifact to live (manual)** with the artifact live ran before, through the slot, so the rollback has no downtime. That new run asks for its own approvals and tests the old version on the slot before it swaps back. Pull requests only build.
 
 Each slot shares its environment's database and media storage, so the tests never create data there. Anything that runs at startup, such as the media file sync, already touches that environment while the slot boots.
 
@@ -100,7 +99,7 @@ In the GitHub repository settings:
    - `LIVE_SLOT_URL`: the slot's preview URL, for example `https://prewarm-<project>.<region>.umbraco.io`. The slot only answers there, so it only gets the setup guide tests as a smoke test before the swap.
    - `DEV_CLUB_URL` and `LIVE_CLUB_URL`: one club's own hostname on dev and on live, `https://havnebyen-fc.clubs.dev.cloud.bergmania.dk` and `https://havnebyen-fc.clubs.cloud.bergmania.dk`. The full suite runs against it. Every club is equal, so any club with a hostname on that environment will do. The tests fail with a message until these are set.
    - `DEV_SECOND_CLUB_URL` (optional): another club's hostname on dev, for example `https://egeby-fc.clubs.dev.cloud.bergmania.dk`. The tests that span two clubs, such as joining a second club with an existing account, are skipped without it.
-3. **Environments** `dev`, `live-slot`, `live-direct-with-downtime`, `live` and `live-rollback`, each limited to the `main` branch. Add yourself as a required reviewer on the four live ones. Those approvals are the manual guard before anything reaches production.
+3. **Environments** `dev`, `live-slot`, `live` and `live-rollback`, each limited to the `main` branch. Add yourself as a required reviewer on the three live ones. Those approvals are the manual guard before anything reaches production.
 
 The pipeline deploys with `--no-schema-extraction` because the site doesn't use Umbraco Deploy.
 

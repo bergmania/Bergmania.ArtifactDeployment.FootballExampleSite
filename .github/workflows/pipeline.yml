@@ -4,11 +4,10 @@
 #   live-slot:   deploy to live's deployment slot and test the slot while live keeps serving the old version.
 #                Green tests swap at once. Red tests wait for an approval on "live" to swap anyway; rejecting it (or
 #                letting it time out) rejects the slot.
-#   live-direct-with-downtime: deploy straight to live after a 15 second countdown, for breaking changes where old
-#                and new code can't share the database. Live is down while it restarts.
-# Approve the way you want and reject the other one. Leave both waiting to keep the build on dev only.
-# The live jobs have no concurrency group on purpose: a job waiting for approval holds its group, so a waiting
-# "Live direct" would block the swap. The approvals already keep live deployments from overlapping.
+# Leave it waiting to keep the build on dev only. For breaking changes, where old and new code can't share the
+# database, deploy straight to live with "Promote an artifact to live (manual)" and mode direct.
+# The live jobs have no concurrency group on purpose: a job waiting for approval holds its group, so a waiting run
+# would block a newer one. The approval already keeps live deployments from overlapping.
 name: Pipeline
 
 on:
@@ -417,60 +416,7 @@ jobs:
           DEPLOYMENT_ID: ${{ needs.deploy-live-slot.outputs.deploymentId }}
         run: .github/scripts/retry-429.sh dotnet umbraco cloud deployments reject -e live --deployment-id "$DEPLOYMENT_ID" --no-progress || echo "::warning::Could not reject the slot. It may have expired already."
 
-  # ---- Live directly -----------------------------------------------------------------------------------------------
-
-  # The environment name is what the approval dialog shows, so it says what approving costs.
-  deploy-live-direct:
-    name: Live direct (downtime)
-    needs: [upload, test-dev]
-    runs-on: ubuntu-latest
-    outputs:
-      previousArtifactId: ${{ steps.previous.outputs.artifactId }}
-    environment:
-      name: live-direct-with-downtime
-      url: ${{ vars.LIVE_URL }}
-    env:
-      UMBRACO_CLOUD_API_KEY: ${{ secrets.UMBRACO_CLOUD_API_KEY }}
-      UMBRACO_CLOUD_PROJECT_ID: ${{ vars.UMBRACO_CLOUD_PROJECT_ID }}
-    steps:
-      - uses: actions/checkout@v6
-
-      - uses: actions/setup-dotnet@v5
-        with:
-          dotnet-version: 10.0.x
-
-      - name: Restore the Umbraco CLI
-        run: dotnet tool restore
-
-      # A last chance to cancel the run after approving the wrong way.
-      - name: Last chance to cancel (15 s)
-        run: |
-          echo "::warning title=Live goes down::Deploying straight to live in 15 seconds. Live is unavailable while it restarts. Cancel the run now to stop."
-          for i in $(seq 15 -1 1); do echo "Deploying to live in $i s"; sleep 1; done
-
-      # Rollback target if live fails its tests afterwards.
-      - name: Remember what live runs now
-        id: previous
-        shell: bash
-        run: |
-          previous=$(dotnet umbraco cloud environments list -o json | jq -r '.environments[] | select(.alias == "live") | .lastCicdDeployment.artifactId // empty')
-          echo "artifactId=$previous" >> "$GITHUB_OUTPUT"
-          echo "Live ran artifact \`${previous:-unknown}\` before this deployment" >> "$GITHUB_STEP_SUMMARY"
-
-      - name: Deploy to live
-        env:
-          ARTIFACT_ID: ${{ needs.upload.outputs.artifactId }}
-        run: >
-          dotnet umbraco cloud deployments create
-          --artifact-id "$ARTIFACT_ID"
-          --environment live
-          --message "Pipeline run $GITHUB_RUN_NUMBER (${GITHUB_SHA::7}) direct"
-          --no-schema-extraction
-          --no-progress
-
   # ---- After deploying to live: test it, and offer a rollback if the tests fail -------------------------------------
-  # Each way has its own jobs. A job only starts when every job it needs has finished, so a shared job would wait for
-  # the approval of the way you didn't take.
   # The rollback waits for approval on "live-rollback", then starts "Promote an artifact to live (manual)" with the
   # artifact live ran before, through the slot (no downtime). That run asks for its own approvals.
 
@@ -500,39 +446,6 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           PREVIOUS: ${{ needs.swap.outputs.previousArtifactId || needs.swap-anyway.outputs.previousArtifactId }}
-        run: |
-          if ! [[ "$PREVIOUS" =~ ^[0-9a-fA-F-]{36}$ ]]; then
-            echo "::error::No earlier live artifact recorded ('$PREVIOUS'). Roll back by hand with 'Promote an artifact to live (manual)'."
-            exit 1
-          fi
-          gh workflow run promote-live.yml -R "$GITHUB_REPOSITORY" --ref main -f mode=slot -f artifact-id="$PREVIOUS"
-          echo "Started a rollback to artifact \`$PREVIOUS\` through the slot. Approve it in the new 'Promote an artifact to live (manual)' run." >> "$GITHUB_STEP_SUMMARY"
-
-  test-live-after-direct:
-    name: Test live (after direct)
-    needs: deploy-live-direct
-    uses: ./.github/workflows/acceptance-tests.yml
-    with:
-      site-url: ${{ vars.LIVE_CLUB_URL }}
-      no-club-url: ${{ vars.LIVE_URL }}
-      allow-writes: false
-
-  rollback-after-direct:
-    name: Roll back live (after direct)
-    if: always() && needs.test-live-after-direct.result == 'failure'
-    needs: [deploy-live-direct, test-live-after-direct]
-    runs-on: ubuntu-latest
-    environment:
-      name: live-rollback
-      url: ${{ github.server_url }}/${{ github.repository }}/actions/workflows/promote-live.yml
-    permissions:
-      actions: write
-    steps:
-      - name: Start the rollback
-        shell: bash
-        env:
-          GH_TOKEN: ${{ github.token }}
-          PREVIOUS: ${{ needs.deploy-live-direct.outputs.previousArtifactId }}
         run: |
           if ! [[ "$PREVIOUS" =~ ^[0-9a-fA-F-]{36}$ ]]; then
             echo "::error::No earlier live artifact recorded ('$PREVIOUS'). Roll back by hand with 'Promote an artifact to live (manual)'."
