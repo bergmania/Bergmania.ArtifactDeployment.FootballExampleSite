@@ -12,7 +12,10 @@ using Umbraco.Cms.Web.Common.Filters;
 using Umbraco.Cms.Web.Common.Security;
 using Umbraco.Cms.Web.Website.Controllers;
 using Umbraco.Cms.Web.Website.Models;
+using FootballClub.Features.Security;
 using FootballClub.Features.Site;
+using Microsoft.AspNetCore.Http;
+using Microsoft.Extensions.Logging;
 using Umbraco.Cms.Web.Common.PublishedModels;
 
 namespace FootballClub.Features.Members;
@@ -20,16 +23,22 @@ namespace FootballClub.Features.Members;
 /// <summary>
 /// Front-end registration. Works like Umbraco's UmbRegisterController, but also puts the new member in the group of
 /// the club it registered on. An account works on every club; another club only opens its members' area after the
-/// member confirms joining it (<see cref="ClubMembershipController"/>).
+/// member confirms joining it (<see cref="ClubMembershipController"/>). A hidden honeypot field and a per-IP limit on
+/// new accounts (<see cref="SignUpLimiter"/>) keep sign-up bots out.
 /// </summary>
 public sealed class ClubRegisterController : SurfaceController
 {
     private const string MemberTypeAlias = "Member";
 
+    /// <summary>The honeypot: hidden from people, so only a bot fills it in.</summary>
+    public const string HoneypotField = "website";
+
     private readonly IMemberManager _memberManager;
     private readonly IMemberSignInManager _memberSignInManager;
     private readonly ClubMemberGroups _clubMemberGroups;
     private readonly MembershipTexts _texts;
+    private readonly SignUpLimiter _signUpLimiter;
+    private readonly ILogger<ClubRegisterController> _logger;
 
     public ClubRegisterController(
         IUmbracoContextAccessor umbracoContextAccessor,
@@ -41,13 +50,17 @@ public sealed class ClubRegisterController : SurfaceController
         IMemberManager memberManager,
         IMemberSignInManager memberSignInManager,
         ClubMemberGroups clubMemberGroups,
-        MembershipTexts texts)
+        MembershipTexts texts,
+        SignUpLimiter signUpLimiter,
+        ILogger<ClubRegisterController> logger)
         : base(umbracoContextAccessor, databaseFactory, services, appCaches, profilingLogger, publishedUrlProvider)
     {
         _memberManager = memberManager;
         _memberSignInManager = memberSignInManager;
         _clubMemberGroups = clubMemberGroups;
         _texts = texts;
+        _signUpLimiter = signUpLimiter;
+        _logger = logger;
     }
 
     [HttpPost]
@@ -55,6 +68,13 @@ public sealed class ClubRegisterController : SurfaceController
     [ValidateUmbracoFormRouteString]
     public async Task<IActionResult> HandleRegister([Bind(Prefix = "registerModel")] RegisterModel model, string? redirectUrl)
     {
+        // A bot gets the page back as if nothing happened, so it learns nothing about the honeypot.
+        if (!string.IsNullOrEmpty(Request.Form[HoneypotField]))
+        {
+            _logger.LogWarning("A sign-up filled in the honeypot field and was dropped as a bot");
+            return RedirectToCurrentUmbracoPage();
+        }
+
         if (!ModelState.IsValid)
         {
             return CurrentUmbracoPage();
@@ -69,6 +89,13 @@ public sealed class ClubRegisterController : SurfaceController
         if (await _memberManager.FindByEmailAsync(model.Email) is not null)
         {
             ModelState.AddModelError(string.Empty, _texts.Get(MembershipTexts.AlreadyRegistered));
+            return CurrentUmbracoPage();
+        }
+
+        if (!_signUpLimiter.TryAcquire(HttpContext))
+        {
+            Response.StatusCode = StatusCodes.Status429TooManyRequests;
+            ModelState.AddModelError(string.Empty, _texts.Get(MembershipTexts.TooManySignUps));
             return CurrentUmbracoPage();
         }
 

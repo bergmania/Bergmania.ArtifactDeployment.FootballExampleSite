@@ -59,6 +59,10 @@
                                     <input asp-for="@registerModel.ConfirmPassword" id="registerModel_ConfirmPassword" class="fc-input" autocomplete="new-password" placeholder="@Label("Member.ConfirmPassword")" />
                                     <span asp-validation-for="@registerModel.ConfirmPassword" class="fc-validation"></span>
                                 </div>
+                                <div class="fc-hp" aria-hidden="true">
+                                    <label for="registerModel_Website">Website</label>
+                                    <input id="registerModel_Website" name="@FootballClub.Features.Members.ClubRegisterController.HoneypotField" type="text" tabindex="-1" autocomplete="off" />
+                                </div>
                                 <div class="fc-field">
                                     <button type="submit" class="fc-btn">@Label("Member.Register")</button>
                                 </div>

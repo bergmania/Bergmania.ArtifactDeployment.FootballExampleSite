@@ -226,8 +226,11 @@
             holder.replaceChildren(template.content);
             holder.removeAttribute("aria-busy");
 
-            const reinitialize = () =>
+            // data-ready says the form is wired up and validates in the browser (the tests wait for it).
+            const reinitialize = () => {
                 document.dispatchEvent(new CustomEvent("umbracoFormsReinitialize", { detail: { element: holder } }));
+                holder.dataset.ready = "true";
+            };
             const formsScript = scripts
                 .map(script => script.getAttribute("src"))
                 .find(src => src?.startsWith("/App_Plugins/UmbracoForms/"));

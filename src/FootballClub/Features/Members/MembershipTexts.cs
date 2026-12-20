@@ -12,12 +12,14 @@ public sealed class MembershipTexts(ICultureDictionaryFactory cultureDictionaryF
     public const string AlreadyRegistered = "Member.AlreadyRegistered";
     public const string JoinIntro = "Member.JoinIntro";
     public const string Join = "Member.Join";
+    public const string TooManySignUps = "Member.TooManySignUps";
 
     private static readonly Dictionary<string, (string Danish, string English)> Fallbacks = new()
     {
         [AlreadyRegistered] = ("Du har allerede en konto. Log ind for at blive medlem af klubben.", "You already have an account. Log in to join the club."),
         [JoinIntro] = ("Du er logget ind, men er ikke medlem af {0}. Vil du være medlem? Klubben får dit navn og din e-mail.", "You're logged in, but not a member of {0}. Do you want to join? The club gets your name and email."),
         [Join] = ("Bliv medlem", "Join the club"),
+        [TooManySignUps] = ("Der er oprettet for mange konti herfra. Prøv igen om lidt.", "Too many accounts have been created from here. Try again later."),
     };
 
     /// <summary>The text in the current request's culture.</summary>

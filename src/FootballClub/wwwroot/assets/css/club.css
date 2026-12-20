@@ -271,6 +271,8 @@ a.fc-result:hover { color: var(--ink); box-shadow: var(--shadow); transform: tra
 
 /* ---------- Fixtures ---------- */
 .fc-fixtures { display: grid; gap: 16px; }
+/* Honeypots: ours on the sign-up form, and Umbraco Forms' own, whose stylesheet may load after a lazy form. */
+.fc-hp, .umbraco-forms-hidden { display: none !important; }
 .fc-pager { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 12px 24px; margin-top: 32px; font-weight: 600; }
 .fc-pager a { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 16px; border-radius: var(--radius-sm); background: var(--paper); color: var(--ink); text-decoration: none; box-shadow: var(--shadow); }
 .fc-pager a:hover { background: var(--ink); color: var(--paper); }

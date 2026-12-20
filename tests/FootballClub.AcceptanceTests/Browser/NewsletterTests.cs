@@ -15,8 +15,9 @@ public sealed class NewsletterTests : SitePageTest
         bool posted = false;
         Page.Request += (_, request) => posted |= request.Method == "POST";
 
-        ILocator form = Page.Locator(".fc-footer [data-lazy-form] form");
+        ILocator form = Page.Locator(".fc-footer [data-lazy-form][data-ready] form");
         await Page.Locator(".fc-footer").ScrollIntoViewIfNeededAsync();
+        await Expect(form).ToBeVisibleAsync();
         await form.Locator("[type=submit]").ClickAsync();
 
         await Expect(form.Locator(".field-validation-error").First).ToBeVisibleAsync();
@@ -29,8 +30,9 @@ public sealed class NewsletterTests : SitePageTest
     public async Task Submit_NewsletterForm_ShowsThankYouOnTheSamePage()
     {
         await Page.GotoAsync("/nyheder/");
-        ILocator holder = Page.Locator(".fc-footer [data-lazy-form]");
+        ILocator holder = Page.Locator(".fc-footer [data-lazy-form][data-ready]");
         await Page.Locator(".fc-footer").ScrollIntoViewIfNeededAsync();
+        await Expect(holder.Locator("form")).ToBeVisibleAsync();
 
         await holder.GetByPlaceholder("Din e-mailadresse").FillAsync($"acceptance-{Guid.NewGuid():N}@example.test");
         await holder.Locator(".dataconsent input[type=checkbox]").CheckAsync();
