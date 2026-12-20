@@ -191,7 +191,7 @@ jobs:
         env:
           DEPLOYMENT_ID: ${{ needs.deploy.outputs.deploymentId }}
         run: >
-          dotnet umbraco cloud deployments swap -e live
+          .github/scripts/retry-429.sh dotnet umbraco cloud deployments swap -e live
           --deployment-id "$DEPLOYMENT_ID"
           --no-progress
 
@@ -234,7 +234,7 @@ jobs:
         env:
           DEPLOYMENT_ID: ${{ needs.deploy.outputs.deploymentId }}
         run: >
-          dotnet umbraco cloud deployments swap -e live
+          .github/scripts/retry-429.sh dotnet umbraco cloud deployments swap -e live
           --deployment-id "$DEPLOYMENT_ID"
           --no-progress
 
@@ -260,7 +260,7 @@ jobs:
         env:
           DEPLOYMENT_ID: ${{ needs.deploy.outputs.deploymentId }}
         run: >
-          dotnet umbraco cloud deployments reject -e live
+          .github/scripts/retry-429.sh dotnet umbraco cloud deployments reject -e live
           --deployment-id "$DEPLOYMENT_ID"
           --no-progress
           || echo "::warning::Could not reject the slot. It may have expired already."

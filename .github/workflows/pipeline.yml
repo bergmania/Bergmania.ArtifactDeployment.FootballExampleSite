@@ -183,7 +183,7 @@ jobs:
       - name: Swap
         env:
           DEPLOYMENT_ID: ${{ needs.deploy-dev-slot.outputs.deploymentId }}
-        run: dotnet umbraco cloud deployments swap -e dev --deployment-id "$DEPLOYMENT_ID" --no-progress
+        run: .github/scripts/retry-429.sh dotnet umbraco cloud deployments swap -e dev --deployment-id "$DEPLOYMENT_ID" --no-progress
 
   reject-dev-slot:
     name: Reject the dev slot
@@ -206,7 +206,7 @@ jobs:
       - name: Reject
         env:
           DEPLOYMENT_ID: ${{ needs.deploy-dev-slot.outputs.deploymentId }}
-        run: dotnet umbraco cloud deployments reject -e dev --deployment-id "$DEPLOYMENT_ID" --no-progress
+        run: .github/scripts/retry-429.sh dotnet umbraco cloud deployments reject -e dev --deployment-id "$DEPLOYMENT_ID" --no-progress
 
   test-dev:
     name: Test dev
@@ -340,7 +340,7 @@ jobs:
       - name: Swap
         env:
           DEPLOYMENT_ID: ${{ needs.deploy-live-slot.outputs.deploymentId }}
-        run: dotnet umbraco cloud deployments swap -e live --deployment-id "$DEPLOYMENT_ID" --no-progress
+        run: .github/scripts/retry-429.sh dotnet umbraco cloud deployments swap -e live --deployment-id "$DEPLOYMENT_ID" --no-progress
 
   # Red slot tests leave the choice to a person: approve on "live" to swap anyway, reject to drop the slot.
   swap-anyway:
@@ -391,7 +391,7 @@ jobs:
       - name: Swap
         env:
           DEPLOYMENT_ID: ${{ needs.deploy-live-slot.outputs.deploymentId }}
-        run: dotnet umbraco cloud deployments swap -e live --deployment-id "$DEPLOYMENT_ID" --no-progress
+        run: .github/scripts/retry-429.sh dotnet umbraco cloud deployments swap -e live --deployment-id "$DEPLOYMENT_ID" --no-progress
 
   # Runs when the tests failed and nobody chose to swap anyway (rejected, or the approval timed out).
   reject-slot:
@@ -415,7 +415,7 @@ jobs:
       - name: Reject
         env:
           DEPLOYMENT_ID: ${{ needs.deploy-live-slot.outputs.deploymentId }}
-        run: dotnet umbraco cloud deployments reject -e live --deployment-id "$DEPLOYMENT_ID" --no-progress || echo "::warning::Could not reject the slot. It may have expired already."
+        run: .github/scripts/retry-429.sh dotnet umbraco cloud deployments reject -e live --deployment-id "$DEPLOYMENT_ID" --no-progress || echo "::warning::Could not reject the slot. It may have expired already."
 
   # ---- Live directly -----------------------------------------------------------------------------------------------
 
