@@ -30,11 +30,10 @@ internal sealed class SeoFilesMiddleware(RequestDelegate next, IUmbracoContextFa
 
         // Umbraco doesn't create a context for paths with a file extension, and URLs need one.
         using UmbracoContextReference reference = umbracoContextFactory.EnsureUmbracoContext();
-        Home? home = FindClub(context, reference.UmbracoContext);
-        string origin = $"{context.Request.Scheme}://{context.Request.Host}";
+        (Home? home, string? origin) = FindClub(context, reference.UmbracoContext);
         if (robots)
         {
-            await WriteAsync(context, "text/plain; charset=utf-8", RobotsTxt(home, origin));
+            await WriteAsync(context, "text/plain; charset=utf-8", RobotsTxt(home, origin!));
         }
         else if (home is null)
         {
@@ -42,20 +41,33 @@ internal sealed class SeoFilesMiddleware(RequestDelegate next, IUmbracoContextFa
         }
         else
         {
-            await WriteAsync(context, "application/xml; charset=utf-8", SitemapXml(home, origin));
+            await WriteAsync(context, "application/xml; charset=utf-8", SitemapXml(home, origin!));
         }
     }
 
     // Umbraco doesn't route paths with a file extension, so match the hostname the way Umbraco does for pages
     // (its own domain list and matching rules), on the address's root.
-    private static Home? FindClub(HttpContext context, IUmbracoContext umbraco)
+    // Only domains with an explicit hostname count: a host-less domain such as "/" parses to whatever address was
+    // asked for, which would hand any Host header a club's files. The origin comes from the matched domain, not
+    // from the request.
+    private static (Home? Home, string? Origin) FindClub(HttpContext context, IUmbracoContext umbraco)
     {
         Uri root = new($"{context.Request.Scheme}://{context.Request.Host}/");
-        Domain? domain = umbraco.Domains.GetAll(false)
-            .FirstOrDefault(d => Uri.Compare(DomainUtilities.ParseUriFromDomainName(d.Name, root), root, UriComponents.HostAndPort, UriFormat.Unescaped, StringComparison.OrdinalIgnoreCase) == 0);
+        foreach (Domain domain in umbraco.Domains.GetAll(false).Where(d => HasHostname(d.Name)))
+        {
+            Uri uri = DomainUtilities.ParseUriFromDomainName(domain.Name, root);
+            if (Uri.Compare(uri, root, UriComponents.HostAndPort, UriFormat.Unescaped, StringComparison.OrdinalIgnoreCase) == 0
+                && umbraco.Content?.GetById(domain.ContentId)?.AncestorOrSelf<Home>() is { } home)
+            {
+                return (home, uri.GetLeftPart(UriPartial.Authority));
+            }
+        }
 
-        return domain is null ? null : umbraco.Content?.GetById(domain.ContentId)?.AncestorOrSelf<Home>();
+        return (null, null);
     }
+
+    private static bool HasHostname(string name) =>
+        !name.StartsWith('/') && (name.Contains('.') || name.Contains(':') || name.Contains("localhost", StringComparison.OrdinalIgnoreCase));
 
     internal static string RobotsTxt(Home? home, string origin) =>
         home is null
@@ -117,6 +129,7 @@ internal sealed class SeoFilesMiddleware(RequestDelegate next, IUmbracoContextFa
         context.Response.StatusCode = StatusCodes.Status200OK;
         context.Response.ContentType = contentType;
         context.Response.Headers.CacheControl = CacheControl;
+        context.Response.Headers.Vary = "Host";
         if (!HttpMethods.IsHead(context.Request.Method))
         {
             await context.Response.WriteAsync(body, context.RequestAborted);
