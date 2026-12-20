@@ -12,13 +12,13 @@
   <ItemGroup>
     <PackageVersion Include="Umbraco.Cloud.Cms" Version="17.2.6" />
     <PackageVersion Include="Umbraco.Cloud.StorageProviders.AzureBlob" Version="17.2.0" />
-    <PackageVersion Include="Umbraco.Cms" Version="17.8.3" />
+    <PackageVersion Include="Umbraco.Cms" Version="17.9.0" />
     <PackageVersion Include="Umbraco.Cms.DevelopmentMode.Backoffice" Version="17.8.3" />
     <PackageVersion Include="Microsoft.ICU.ICU4C.Runtime" Version="$(UmbracoAppLocalIcuVersion)" />
     <PackageVersion Include="Umbraco.Forms" Version="17.7.2" />
     <PackageVersion Include="Umbraco.Forms.Automate" Version="17.0.4" />
     <PackageVersion Include="Umbraco.Automate" Version="17.6.1" />
-    <PackageVersion Include="uSync" Version="17.6.4" />
+    <PackageVersion Include="uSync" Version="17.6.5" />
     <PackageVersion Include="uSync.Forms" Version="17.2.1" />
     <PackageVersion Include="uSync.Automate" Version="17.0.1" />
     <PackageVersion Include="Bergmania.OpenStreetMap" Version="8.2.0" />
@@ -30,12 +30,12 @@
     <PackageVersion Include="Aspire.Hosting.Azure.Storage" Version="17.0.2" />
     <PackageVersion Include="Aspire.Hosting.Testing" Version="17.0.2" />
     <PackageVersion Include="CommunityToolkit.Aspire.Hosting.Mailpit" Version="17.0.0" />
-    <PackageVersion Include="OpenTelemetry.Exporter.OpenTelemetryProtocol" Version="1.18.0" />
-    <PackageVersion Include="OpenTelemetry.Extensions.Hosting" Version="1.18.0" />
-    <PackageVersion Include="OpenTelemetry.Instrumentation.AspNetCore" Version="1.18.0" />
-    <PackageVersion Include="OpenTelemetry.Instrumentation.Http" Version="1.18.0" />
-    <PackageVersion Include="OpenTelemetry.Instrumentation.Runtime" Version="1.18.0" />
-    <PackageVersion Include="TUnit" Version="1.90.6" />
-    <PackageVersion Include="TUnit.Playwright" Version="1.90.6" />
+    <PackageVersion Include="OpenTelemetry.Exporter.OpenTelemetryProtocol" Version="1.22.0" />
+    <PackageVersion Include="OpenTelemetry.Extensions.Hosting" Version="1.22.0" />
+    <PackageVersion Include="OpenTelemetry.Instrumentation.AspNetCore" Version="1.22.0" />
+    <PackageVersion Include="OpenTelemetry.Instrumentation.Http" Version="1.22.0" />
+    <PackageVersion Include="OpenTelemetry.Instrumentation.Runtime" Version="1.22.0" />
+    <PackageVersion Include="TUnit" Version="1.95.9" />
+    <PackageVersion Include="TUnit.Playwright" Version="1.95.9" />
   </ItemGroup>
 </Project>
