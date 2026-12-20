@@ -38,6 +38,8 @@ builder.AddDotnetProject(
     .WithEnvironment("ConnectionStrings__umbracoDbDSN_ProviderName", "Microsoft.Data.SqlClient")
     .WithEnvironment("Umbraco__Automate__UseNamedConnectionString", "umbracoDbDSN")
     .WithEnvironment("Umbraco__CMS__Unattended__InstallUnattended", "true")
+    // A kept database (a persistent volume, or CI's cached one) upgrades itself after a package update.
+    .WithEnvironment("Umbraco__CMS__Unattended__UpgradeUnattended", "true")
     .WithEnvironment("Umbraco__CMS__Unattended__UnattendedUserName", "Administrator")
     .WithEnvironment("Umbraco__CMS__Unattended__UnattendedUserEmail", adminEmail)
     .WithEnvironment("Umbraco__CMS__Unattended__UnattendedUserPassword", adminPassword)

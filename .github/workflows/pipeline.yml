@@ -78,6 +78,47 @@ jobs:
       - name: Install Chromium for Playwright
         run: pwsh tests/FootballClub.AcceptanceTests/bin/Debug/net10.0/playwright.ps1 install --with-deps chromium
 
+      # A first boot installs Umbraco and imports every club through uSync, which takes minutes. The SQL Server and
+      # Azurite volumes from that boot are cached per uSync content, so later runs start on a ready database (and
+      # upgrade it unattended after a package update). Saved before the tests write anything.
+      - name: Restore the cached database and media
+        id: volumes
+        uses: actions/cache/restore@v4
+        with:
+          path: ${{ runner.temp }}/aspire-volumes
+          key: aspire-volumes-${{ hashFiles('src/FootballClub/uSync/**') }}
+
+      - name: Load them into Docker volumes
+        if: steps.volumes.outputs.cache-hit == 'true'
+        run: |
+          for archive in "$RUNNER_TEMP"/aspire-volumes/*.tar; do
+            volume=$(basename "$archive" .tar)
+            docker volume create "$volume"
+            docker run --rm -v "$volume:/data" -v "$RUNNER_TEMP/aspire-volumes:/backup:ro" alpine tar -xf "/backup/$volume.tar" -C /data
+          done
+
+      - name: Build the database from uSync
+        if: steps.volumes.outputs.cache-hit != 'true'
+        env:
+          SITE_RUN_ASPIRE: "true"
+        run: |
+          # Starts the stack and runs only read-only tests, so the volumes hold a fresh import.
+          dotnet run --project tests/FootballClub.AcceptanceTests --no-build -- --treenode-filter "/*/*/StaticAssetTests/*"
+          # Persistent containers outlive the test run: stop them so the files are consistent, then archive.
+          docker ps -q | xargs -r docker stop
+          mkdir -p "$RUNNER_TEMP/aspire-volumes"
+          for volume in $(docker volume ls -q | grep -E -- '-(sql|storage)-data$'); do
+            docker run --rm -v "$volume:/data:ro" -v "$RUNNER_TEMP/aspire-volumes:/backup" alpine tar -cf "/backup/$volume.tar" -C /data .
+          done
+          ls -la "$RUNNER_TEMP/aspire-volumes"
+
+      - name: Cache the database and media
+        if: steps.volumes.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: ${{ runner.temp }}/aspire-volumes
+          key: aspire-volumes-${{ hashFiles('src/FootballClub/uSync/**') }}
+
       - name: Run the suite against the Aspire stack
         env:
           SITE_RUN_ASPIRE: "true"
