@@ -41,8 +41,10 @@ builder.AddDotnetProject(
     .WithEnvironment("Umbraco__CMS__Unattended__UnattendedUserName", "Administrator")
     .WithEnvironment("Umbraco__CMS__Unattended__UnattendedUserEmail", adminEmail)
     .WithEnvironment("Umbraco__CMS__Unattended__UnattendedUserPassword", adminPassword)
-    // A fresh database gets everything on first boot, content included, instead of only the settings.
+    // A fresh database gets everything on first boot, content included, instead of only the settings. Every later
+    // start also imports the automations, which uSync keeps in their own group, so an older database catches up.
     .WithEnvironment("uSync__Settings__FirstBootGroup", "All")
+    .WithEnvironment("uSync__Settings__ImportAtStartup", "Settings,Automate")
     .WithEnvironment("Umbraco__Storage__AzureBlob__Media__ConnectionString", blobs.Resource.ConnectionStringExpression)
     .WithEnvironment("Umbraco__Storage__AzureBlob__Media__ContainerName", "media")
     // A pickup directory wins over the SMTP host, so clear the one appsettings.Development.json sets.

@@ -131,7 +131,13 @@ Or let the tests start the whole Aspire stack themselves (see [Run it locally](#
 SITE_RUN_ASPIRE=true dotnet run --project tests/FootballClub.AcceptanceTests
 ```
 
-That points `SITE_URL`, `CLUB_SITE_URL` and `NO_CLUB_SITE_URL` at the local clubs, allows writes, and stops the stack when the tests finish.
+That points `SITE_URL`, `CLUB_SITE_URL` and `NO_CLUB_SITE_URL` at the local clubs, allows writes, and stops the stack when the tests finish. It also shows three matches a page, so the pager is tested, and checks the mail the site sends through Mailpit.
+
+The unit tests need no site:
+
+```bash
+dotnet run --project tests/FootballClub.UnitTests
+```
 
 ## Watching a swap for downtime
 

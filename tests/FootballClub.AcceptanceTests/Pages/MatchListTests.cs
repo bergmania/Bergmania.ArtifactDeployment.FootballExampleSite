@@ -46,6 +46,38 @@ public sealed partial class MatchListTests
         await Assert.That(again.StatusCode).IsEqualTo(HttpStatusCode.NotFound);
     }
 
+    /// <summary>
+    /// With more matches than fit on a page, the pager links the next page, which shows other matches and links back.
+    /// The demo clubs fit on one page at the default 20; the Aspire run sets Matches__PageSize=3 to cover this.
+    /// </summary>
+    [Test]
+    [MethodDataSource(nameof(ListPages))]
+    public async Task Get_ListWithMorePages_NextPageShowsOtherMatches(string path, CancellationToken cancellationToken)
+    {
+        (_, string first) = await Http.GetAsync(path, cancellationToken);
+        Match next = NextRegex().Match(first);
+        if (!next.Success)
+        {
+            Skip.Test("The list fits on one page here.");
+        }
+
+        (HttpResponseMessage response, string second) = await Http.GetAsync(WebUtility.HtmlDecode(next.Groups[1].Value), cancellationToken);
+
+        await Assert.That(response.StatusCode).IsEqualTo(HttpStatusCode.OK);
+        await Assert.That(second).Contains("rel=\"prev\"");
+        await Assert.That(MatchLinks(second).Intersect(MatchLinks(first))).IsEmpty();
+        await Assert.That(CanonicalRegex().Match(second).Groups[1].Value).EndsWith("?page=2");
+    }
+
+    private static string[] MatchLinks(string body) =>
+        [.. MatchLinkRegex().Matches(body).Select(m => m.Groups[1].Value)];
+
+    [GeneratedRegex("<a href=\"([^\"]+)\" rel=\"next\"")]
+    private static partial Regex NextRegex();
+
+    [GeneratedRegex("href=\"(/(?:en/)?(?:kampprogram|fixtures)/[^/\"]+/)\"")]
+    private static partial Regex MatchLinkRegex();
+
     [GeneratedRegex("<link rel=\"canonical\" href=\"([^\"]+)\"")]
     private static partial Regex CanonicalRegex();
 }

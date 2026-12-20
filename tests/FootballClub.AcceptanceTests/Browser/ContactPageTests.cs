@@ -1,3 +1,4 @@
+using System.Text.Json;
 using FootballClub.AcceptanceTests.Infrastructure;
 using Microsoft.Playwright;
 
@@ -43,5 +44,29 @@ public sealed class ContactPageTests : SitePageTest
         await form.Locator("[type=submit]").ClickAsync();
 
         await Expect(form.Locator(".umbraco-forms-submitmessage")).ToBeVisibleAsync();
+    }
+
+    /// <summary>The contact automation finds the club the form was sent on and emails it the entry.</summary>
+    [Test]
+    [SkipUnlessWritesAllowed]
+    [SkipUnlessMailpit]
+    public async Task Submit_ContactForm_EmailsTheClub()
+    {
+        string marker = Guid.NewGuid().ToString("N");
+        await Page.GotoAsync("/kontakt/");
+        ILocator form = Page.Locator(".fc-panel .fc-form");
+        await form.GetByPlaceholder("Navn").FillAsync($"Acceptance {marker}");
+        await form.GetByPlaceholder("E-mail").FillAsync($"acceptance-{marker}@example.test");
+        await form.GetByPlaceholder("Besked").FillAsync("Sent by the automated acceptance tests.");
+        await form.Locator(".dataconsent input[type=checkbox]").CheckAsync();
+        await form.Locator("[type=submit]").ClickAsync();
+        await Expect(form.Locator(".umbraco-forms-submitmessage")).ToBeVisibleAsync();
+
+        JsonElement message = await Mailpit.WaitForMessageAsync(marker, TimeSpan.FromSeconds(90));
+
+        await Assert.That(message.GetProperty("Subject").GetString()).Contains(marker);
+        await Assert.That(message.GetProperty("To").GetArrayLength()).IsGreaterThan(0);
+        await Assert.That(message.GetProperty("ReplyTo")[0].GetProperty("Address").GetString()).IsEqualTo($"acceptance-{marker}@example.test");
+        await Assert.That(await Mailpit.TextAsync(message.GetProperty("ID").GetString()!)).Contains("Havnebyen FC");
     }
 }

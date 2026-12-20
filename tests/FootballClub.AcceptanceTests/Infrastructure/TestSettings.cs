@@ -33,6 +33,10 @@ public static class TestSettings
         Uri.TryCreate(Environment.GetEnvironmentVariable("NO_CLUB_SITE_URL"), UriKind.Absolute, out Uri? noClub) ? noClub : null;
 
     /// <summary>True on this machine, where the dev certificate is self-signed.</summary>
+    /// <summary>Mailpit's web address, set when the Aspire stack runs the site; the mail tests skip without it.</summary>
+    public static Uri? MailpitUrl =>
+        Uri.TryCreate(Environment.GetEnvironmentVariable("MAILPIT_URL"), UriKind.Absolute, out Uri? url) ? url : null;
+
     public static bool IsLocal(Uri url) =>
         url.IsLoopback || url.Host.EndsWith(".localhost", StringComparison.OrdinalIgnoreCase);
 

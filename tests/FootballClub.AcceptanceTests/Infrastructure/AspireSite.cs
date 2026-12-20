@@ -37,6 +37,10 @@ public static class AspireSite
             (options, _) => options.DisableDashboard = true,
             timeout.Token);
 
+        // Three matches a page, so the demo clubs' fixtures and results span several pages and the pager is tested.
+        IResourceWithEnvironment site = builder.Resources.OfType<IResourceWithEnvironment>().Single(r => r.Name == "footballclub");
+        builder.CreateResourceBuilder(site).WithEnvironment("Matches__PageSize", "3");
+
         s_app = await builder.BuildAsync(timeout.Token);
         await s_app.StartAsync(timeout.Token);
         await s_app.ResourceNotifications.WaitForResourceHealthyAsync("footballclub", timeout.Token);
@@ -45,6 +49,7 @@ public static class AspireSite
         Environment.SetEnvironmentVariable("CLUB_SITE_URL", ClubOrigin);
         Environment.SetEnvironmentVariable("NO_CLUB_SITE_URL", NoClubOrigin);
         Environment.SetEnvironmentVariable("SITE_ALLOW_WRITES", "true");
+        Environment.SetEnvironmentVariable("MAILPIT_URL", s_app.GetEndpoint("mailpit", "http").ToString());
     }
 
     [After(TestSession)]
