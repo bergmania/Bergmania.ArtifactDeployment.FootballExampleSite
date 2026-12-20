@@ -1,8 +1,10 @@
 @inherits UmbracoViewPage<Home>
 @using FootballClub.Features.Site
+@using FootballClub.Features.Matches
 @inject TimeProvider Time
+@inject MatchSchedule Schedule
 @{
-    var upcoming = Model.AllMatches().Upcoming(Time.GetLocalNow()).Skip(1).Take(4).ToList();
+    IReadOnlyList<Match> upcoming = Schedule.Upcoming(Model.FirstChildOfType<FixturesPage>(), Time.GetLocalNow(), 1, 4).Items;
     FixturesPage? fixturesPage = Model.FirstChildOfType<FixturesPage>();
 }
 @if (upcoming.Count > 0)

@@ -1,9 +1,18 @@
 ﻿@inherits UmbracoViewPage<FixturesPage>
 @using FootballClub.Features.Site
+@using FootballClub.Features.Matches
 @inject TimeProvider Time
+@inject MatchSchedule Schedule
 @{
     Layout = "master.cshtml";
-    var upcoming = Model.Children<Match>()?.Upcoming(Time.GetLocalNow()).ToList() ?? [];
+    Paging paging = Paging.From(Context.Request, Schedule.PageSize);
+    MatchList<Match> list = Schedule.Upcoming(Model, Time.GetLocalNow(), paging.Skip, paging.PageSize);
+    IReadOnlyList<Match> upcoming = list.Items;
+    ViewData["Page"] = paging.Page;
+    if (paging.IsBeyond(list.Total))
+    {
+        Context.Response.StatusCode = StatusCodes.Status404NotFound;
+    }
 }
 <section class="fc-section">
     <div class="fc-wrap">
@@ -21,6 +30,10 @@
                 @await Html.PartialAsync("Match/UpcomingCard", match, new ViewDataDictionary(ViewData) { ["CardHeading"] = 2 })
             }
         </div>
+        @if (!paging.IsBeyond(list.Total))
+        {
+            @await Html.PartialAsync("Site/Pager", (paging.Page, paging.PageCount(list.Total)))
+        }
     </div>
 </section>
 @if (Model.BackgroundImage is not null)

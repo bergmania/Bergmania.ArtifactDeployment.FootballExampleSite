@@ -21,31 +21,25 @@ public static class SiteExtensions
         where T : class, IPublishedContent =>
         home.Children().OfType<T>().FirstOrDefault();
 
-    public static IEnumerable<Match> AllMatches(this Home home) =>
-        home.FirstChildOfType<FixturesPage>()?.Children<Match>() ?? [];
-
     public static bool IsPlayed(this Match match) =>
         match.HasValue("homeScore") && match.HasValue("awayScore");
-
-    public static IEnumerable<Match> Upcoming(this IEnumerable<Match> matches, DateTimeOffset now) =>
-        matches.Where(m => !m.IsPlayed() && m.KickOffTime() >= now).OrderBy(m => m.KickOff);
 
     /// <summary>
     /// Editors enter kick-off as Danish local time without a zone. This pins it to Europe/Copenhagen, so it compares
     /// correctly on a server running in UTC and reaches the browser with its offset.
     /// </summary>
-    public static DateTimeOffset KickOffTime(this Match match)
+    public static DateTimeOffset KickOffTime(this Match match) => InCopenhagen(match.KickOff);
+
+    /// <summary>A zone-less Danish date and time, pinned to Europe/Copenhagen.</summary>
+    public static DateTimeOffset InCopenhagen(DateTime value)
     {
-        DateTime local = DateTime.SpecifyKind(match.KickOff, DateTimeKind.Unspecified);
+        DateTime local = DateTime.SpecifyKind(value, DateTimeKind.Unspecified);
         return new DateTimeOffset(local, Copenhagen.GetUtcOffset(local));
     }
 
     private static readonly TimeZoneInfo Copenhagen =
         TimeZoneInfo.TryFindSystemTimeZoneById("Europe/Copenhagen", out TimeZoneInfo? zone) ? zone
         : TimeZoneInfo.FindSystemTimeZoneById("Romance Standard Time");
-
-    public static IEnumerable<Match> Played(this IEnumerable<Match> matches) =>
-        matches.Where(m => m.IsPlayed()).OrderByDescending(m => m.KickOff);
 
     /// <summary>
     /// Returns the dictionary key describing the outcome for the given club: Match.Win, Match.Loss or Match.Draw.

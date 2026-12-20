@@ -1,0 +1,22 @@
+@inherits UmbracoViewPage<ValueTuple<int, int>>
+@using FootballClub.Features.Matches
+@using FootballClub.Features.Site
+@{
+    (int Page, int PageCount) pager = Model;
+    bool danish = System.Globalization.CultureInfo.CurrentUICulture.TwoLetterISOLanguageName == "da";
+    string Href(int page) => page == 1 ? Context.Request.Path : $"{Context.Request.Path}?{Paging.QueryKey}={page}";
+}
+@if (pager.PageCount > 1)
+{
+    <nav class="fc-pager" aria-label="@Umbraco.GetDictionaryValueOrDefault("Common.Pages", danish ? "Sider" : "Pages")">
+        @if (pager.Page > 1)
+        {
+            <a href="@Href(pager.Page - 1)" rel="prev">@Icons.Svg("chevron-left", 18) @Umbraco.GetDictionaryValue("Common.Previous")</a>
+        }
+        <span>@string.Format(Umbraco.GetDictionaryValueOrDefault("Common.PageOf", danish ? "Side {0} af {1}" : "Page {0} of {1}"), pager.Page, pager.PageCount)</span>
+        @if (pager.Page < pager.PageCount)
+        {
+            <a href="@Href(pager.Page + 1)" rel="next">@Umbraco.GetDictionaryValue("Common.Next") @Icons.Svg("chevron-right", 18)</a>
+        }
+    </nav>
+}

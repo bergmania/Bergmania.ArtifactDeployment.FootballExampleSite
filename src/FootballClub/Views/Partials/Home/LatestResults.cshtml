@@ -1,7 +1,9 @@
 @inherits UmbracoViewPage<Home>
 @using FootballClub.Features.Site
+@using FootballClub.Features.Matches
+@inject MatchSchedule Schedule
 @{
-    var played = Model.AllMatches().Played().Take(5).ToList();
+    IReadOnlyList<Match> played = Schedule.Played(Model.FirstChildOfType<FixturesPage>(), 0, 5).Items;
     ResultsPage? resultsPage = Model.FirstChildOfType<ResultsPage>();
 }
 @if (played.Count > 0)

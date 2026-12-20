@@ -11,7 +11,8 @@ The club, players, sponsors and results are fictional. The design, styles, scrip
 - **Umbraco Forms** for the contact form and the newsletter signup, and **Umbraco Automate** for what happens after a submission: each club gets its own copy by email.
 - **Members**: register, log in, log out and a protected members area.
 - **Map** on the contact page with [Bergmania.OpenStreetMap](https://github.com/bergmania/Bergmania.OpenStreetMap).
-- **Front end** without a framework: one stylesheet (`club.css`, inlined minified in each page head so nothing blocks the first paint), one small script (`club.js`) and inline [Lucide](https://lucide.dev) icons. Assets get a cache buster and a one-year immutable cache. At startup Umbraco seeds all published content and media into its cache (`Umbraco:CMS:Cache` in `appsettings.json`), so a fresh deployment answers its first visitors without loading pages from the database one by one.
+- **Front end** without a framework: one stylesheet (`club.css`, inlined minified in each page head so nothing blocks the first paint), one small script (`club.js`) and inline [Lucide](https://lucide.dev) icons. Assets get a cache buster and a one-year immutable cache. At startup Umbraco seeds all published pages except matches, and all media, into its cache, so a fresh deployment answers its first visitors without loading pages from the database one by one.
+- **Matches** come from a light in-memory schedule per club (`Features/Matches`), so the front page and the fixtures and results pages load only the matches they show. The fixtures and results pages show 20 at a time with `?page=N` (`Matches:PageSize`).
 - **Acceptance tests** with [TUnit](https://tunit.dev) and Playwright, run against each deployed environment.
 
 ## Run it locally

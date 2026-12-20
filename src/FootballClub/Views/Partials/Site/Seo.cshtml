@@ -13,6 +13,11 @@
         origin is null ? Model.Url(culture: culture, mode: UrlMode.Absolute) : origin + Model.Url(culture: culture, mode: UrlMode.Relative);
     string[] cultures = new[] { "da-DK", "en-US" }.Where(c => Model.IsPublished(c)).ToArray();
     string? canonical = Absolute(currentCulture);
+    // A list page past its first page is its own page to search engines.
+    if (canonical is not null && canonical != "#" && ViewData["Page"] is int listPage && listPage > 1)
+    {
+        canonical += $"?{FootballClub.Features.Matches.Paging.QueryKey}={listPage}";
+    }
     string? description = Model.Description(home);
     // A page image is cropped to the 1200x630 preview size; the logo is shown whole, so it isn't cropped.
     MediaWithCrops? image = Model.ShareImage();

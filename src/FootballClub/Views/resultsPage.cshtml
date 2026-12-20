@@ -1,7 +1,16 @@
 ﻿@inherits UmbracoViewPage<ResultsPage>
+@using FootballClub.Features.Matches
+@inject MatchSchedule Schedule
 @{
     Layout = "master.cshtml";
-    var played = (Model.MatchesSource?.Children<Match>() ?? []).Played().ToList();
+    Paging paging = Paging.From(Context.Request, Schedule.PageSize);
+    MatchList<Match> list = Schedule.Played(Model.MatchesSource, paging.Skip, paging.PageSize);
+    IReadOnlyList<Match> played = list.Items;
+    ViewData["Page"] = paging.Page;
+    if (paging.IsBeyond(list.Total))
+    {
+        Context.Response.StatusCode = StatusCodes.Status404NotFound;
+    }
 }
 <section class="fc-section">
     <div class="fc-wrap">
@@ -19,5 +28,9 @@
                 @await Html.PartialAsync("Match/ResultBox", match)
             }
         </div>
+        @if (!paging.IsBeyond(list.Total))
+        {
+            @await Html.PartialAsync("Site/Pager", (paging.Page, paging.PageCount(list.Total)))
+        }
     </div>
 </section>
