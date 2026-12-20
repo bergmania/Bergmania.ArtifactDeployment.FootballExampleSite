@@ -17,30 +17,22 @@ The club, players, sponsors and results are fictional. The design, styles, scrip
 
 ## Run it locally
 
-You need the .NET 10 SDK.
+The site runs locally through the Aspire AppHost, the same way Umbraco Cloud runs it: SQL Server, media in blob storage (the Azurite emulator) and Mailpit to catch every mail the site sends. There's no SQLite setup: under concurrent writes it hung member sign-ups that work fine on SQL Server, so local runs would test something production never sees.
 
-1. Copy `src/FootballClub/appsettings.Local.example.json` to `appsettings.Local.json` in the same folder and fill in a local admin password and an `HMACSecretKey` (64 random bytes, base64). The file is git-ignored.
-2. Run the site:
+You need the .NET 10 SDK and Docker Desktop. On Apple Silicon, turn on "Use Rosetta for x86_64/amd64 emulation", because the SQL Server image only exists for amd64.
+
+1. Copy `src/FootballClub/appsettings.Local.example.json` to `appsettings.Local.json` in the same folder and fill in an `HMACSecretKey` (64 random bytes, base64). The file is git-ignored.
+2. Run the AppHost:
 
    ```bash
-   dotnet run --project src/FootballClub --launch-profile Umbraco.Web.UI
+   dotnet run --project src/FootballClub.AppHost
    ```
 
-3. Open http://havnebyen-fc.localhost:27424 (or any other club, see [Many clubs on one install](#many-clubs-on-one-install)). The first start creates a SQLite database and imports everything from uSync, including the content and media.
+3. Open http://havnebyen-fc.localhost:27424 (or any other club, see [Many clubs on one install](#many-clubs-on-one-install)).
 
-https://localhost:44389 belongs to no club, so it shows the setup guide. The backoffice is at https://localhost:44389/umbraco, with the admin user from `appsettings.Local.json`.
+The console prints a link to the Aspire dashboard, with the site's logs, traces and links to Havnebyen FC, Egeby FC and the backoffice. The first run installs Umbraco into a new SQL Server database and imports everything from uSync, content and media included, which takes a few minutes. The containers and their data volumes are persistent, so later runs start fast. Running `src/FootballClub` on its own stops at startup and tells you to use the AppHost.
 
-### Run locally with Aspire
-
-The Aspire AppHost runs the site closer to how Umbraco Cloud runs it: SQL Server instead of SQLite, and media in blob storage (the Azurite emulator) instead of `wwwroot/media`. Mailpit catches every mail the site sends. You need Docker Desktop. On Apple Silicon, turn on "Use Rosetta for x86_64/amd64 emulation", because the SQL Server image only exists for amd64.
-
-```bash
-dotnet run --project src/FootballClub.AppHost
-```
-
-The console prints a link to the Aspire dashboard, with the site's logs, traces and links to Havnebyen FC, Egeby FC and the backoffice. The first run installs Umbraco into a new SQL Server database and imports everything from uSync, which takes a few minutes. The containers and their data volumes are persistent, so later runs start fast.
-
-The backoffice user is `admin@footballclub.local`. The AppHost generates the password on the first run and keeps it in its user secrets; open the `umbraco-admin-password` parameter in the dashboard to see it. Mailpit's inbox is linked from the `mailpit` resource.
+The backoffice is at http://localhost:27424/umbraco. The user is `admin@footballclub.local`; the AppHost generates the password on the first run and keeps it in its user secrets, so open the `umbraco-admin-password` parameter in the dashboard to see it. An address without a club, such as http://no-club.localhost:27424, shows the setup guide. Mailpit's inbox is linked from the `mailpit` resource.
 
 To start over with an empty database, stop the AppHost and remove the `sql-*` and `storage-*` containers and their volumes in Docker Desktop.
 
@@ -49,7 +41,7 @@ To start over with an empty database, stop the AppHost and remove the `sql-*` an
 | Path | What |
 |---|---|
 | `src/FootballClub` | The Umbraco site. Code lives in feature folders under `Features/`. |
-| `src/FootballClub.AppHost` | The Aspire AppHost for local development: SQL Server, Azurite, Mailpit and the site. Never deployed. |
+| `src/FootballClub.AppHost` | The Aspire AppHost, the only way to run the site locally: SQL Server, Azurite, Mailpit and the site. Never deployed. |
 | `src/FootballClub.ServiceDefaults` | OpenTelemetry and health checks for the Aspire dashboard. Only active under the AppHost, never on Umbraco Cloud. |
 | `src/FootballClub/uSync/v17` | Schema, content, dictionary and media items. |
 | `src/FootballClub/wwwroot/media` | The media files. uSync carries the items, not the files, so they ship with the artifact. |
@@ -123,7 +115,7 @@ pwsh tests/FootballClub.AcceptanceTests/bin/Debug/net10.0/playwright.ps1 install
 ```
 
 ```bash
-SITE_URL=http://havnebyen-fc.localhost:27424 NO_CLUB_SITE_URL=https://localhost:44389 dotnet run --project tests/FootballClub.AcceptanceTests
+SITE_URL=http://havnebyen-fc.localhost:27424 CLUB_SITE_URL=http://egeby-fc.localhost:27424 NO_CLUB_SITE_URL=http://no-club.localhost:27424 dotnet run --project tests/FootballClub.AcceptanceTests
 ```
 
 `SITE_URL` is a club on its own hostname. `NO_CLUB_SITE_URL` is an address without a club, for the setup guide tests; they're skipped without it.
@@ -132,7 +124,7 @@ Set `SITE_ALLOW_WRITES=true` to also run the tests that create a member and a co
 
 The tests write with `acceptance-{guid}@example.test` addresses. `.test` is a reserved domain, so no real visitor has one. The site deletes members and form entries with such an address once an hour, when they're older than 30 minutes (`Features/TestData`, configured under `TestDataCleanup`). Automate's run history and any emails the runs sent aren't cleaned up.
 
-Or let the tests start the whole Aspire stack themselves (Docker needed, see [Run locally with Aspire](#run-locally-with-aspire)). Stop a running AppHost first, since both use the same ports:
+Or let the tests start the whole Aspire stack themselves (see [Run it locally](#run-it-locally)). Stop a running AppHost first, since both use the same ports:
 
 ```bash
 SITE_RUN_ASPIRE=true dotnet run --project tests/FootballClub.AcceptanceTests

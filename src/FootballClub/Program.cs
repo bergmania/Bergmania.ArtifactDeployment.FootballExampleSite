@@ -9,6 +9,14 @@ builder.Configuration.AddJsonFile("appsettings.Local.json", optional: true, relo
 builder.Configuration.AddEnvironmentVariables();
 #endif
 
+// Locally the database comes from the Aspire AppHost. Without it Umbraco would open its installer, so say how to run
+// the site instead. Umbraco Cloud sets its own connection string and never runs as Development.
+if (builder.Environment.IsDevelopment() && string.IsNullOrEmpty(builder.Configuration.GetConnectionString("umbracoDbDSN")))
+{
+    throw new InvalidOperationException(
+        "No database is configured. Run the site through the Aspire AppHost: dotnet run --project src/FootballClub.AppHost");
+}
+
 builder.AddServiceDefaults();
 
 builder.CreateUmbracoBuilder()

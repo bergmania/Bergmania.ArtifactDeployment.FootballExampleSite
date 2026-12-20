@@ -1,7 +1,7 @@
 using Aspire.Hosting.Azure;
 
-// Runs the football club site locally the way Umbraco Cloud runs it: SQL Server instead of SQLite and blob storage
-// instead of wwwroot/media, plus Mailpit to catch outgoing mail. See "Run locally with Aspire" in the README.
+// The only way to run the football club site locally, the way Umbraco Cloud runs it: SQL Server and blob storage
+// instead of wwwroot/media, plus Mailpit to catch outgoing mail. See "Run locally" in the README.
 IDistributedApplicationBuilder builder = DistributedApplication.CreateBuilder(args);
 
 // The first boot creates the backoffice user from these. The password is generated once and kept in this
