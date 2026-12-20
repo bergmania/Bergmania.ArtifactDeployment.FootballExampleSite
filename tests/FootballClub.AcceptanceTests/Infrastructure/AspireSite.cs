@@ -54,7 +54,13 @@ public static class AspireSite
 
         // Three matches a page, so the demo clubs' fixtures and results span several pages and the pager is tested.
         IResourceWithEnvironment site = builder.Resources.OfType<IResourceWithEnvironment>().Single(r => r.Name == "footballclub");
-        builder.CreateResourceBuilder(site).WithEnvironment("Matches__PageSize", "3");
+        builder.CreateResourceBuilder(site)
+            .WithEnvironment("Matches__PageSize", "3")
+            // Only the tests import everything on a fresh database (content, media, forms), and the automations on
+            // every start so the contact form mails. Running the AppHost yourself behaves like Umbraco Cloud:
+            // settings only, content from the uSync dashboard.
+            .WithEnvironment("uSync__Settings__FirstBootGroup", "All")
+            .WithEnvironment("uSync__Settings__ImportAtStartup", "Settings,Automate");
 
         s_app = await builder.BuildAsync(timeout.Token);
         await s_app.StartAsync(timeout.Token);

@@ -31,7 +31,7 @@ You need the .NET 10 SDK and Docker Desktop. On Apple Silicon, turn on "Use Rose
 
 3. Open http://havnebyen-fc.localhost:27424 (or any other club, see [Many clubs on one install](#many-clubs-on-one-install)).
 
-The console prints a link to the Aspire dashboard, with the site's logs, traces and links to Havnebyen FC, Egeby FC and the backoffice. The first run installs Umbraco into a new SQL Server database and imports everything from uSync, content and media included, which takes a few minutes. The containers and their data volumes are persistent, so later runs start fast. Running `src/FootballClub` on its own stops at startup and tells you to use the AppHost.
+The console prints a link to the Aspire dashboard, with the site's logs, traces and links to Havnebyen FC, Egeby FC and the backoffice. The first run installs Umbraco into a new SQL Server database and imports the settings from uSync, like Umbraco Cloud does. Import the content (clubs, media, forms, dictionary, automations) once from the uSync dashboard. The acceptance tests' Aspire run imports everything on its own. The containers and their data volumes are persistent, so later runs start fast. Running `src/FootballClub` on its own stops at startup and tells you to use the AppHost.
 
 The backoffice is at http://localhost:27424/umbraco. The user is `admin@footballclub.local`; the AppHost generates the password on the first run and keeps it in its user secrets, so open the `umbraco-admin-password` parameter in the dashboard to see it. An address without a club, such as http://no-club.localhost:27424, shows the setup guide. Mailpit's inbox is linked from the `mailpit` resource.
 
