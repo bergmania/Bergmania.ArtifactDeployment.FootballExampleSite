@@ -19,15 +19,15 @@ public static class AspireSite
     private const string NoClubOrigin = "http://no-club.localhost:27424";
 
     // A fresh database installs Umbraco and imports every uSync file before the site reports healthy.
-    private static readonly TimeSpan StartTimeout = TimeSpan.FromMinutes(15);
+    private static readonly TimeSpan StartTimeout = TimeSpan.FromMinutes(30);
 
     private static DistributedApplication? s_app;
 
     // Before discovery, because the skip attributes read the settings when tests are registered.
     // A first boot on empty containers (CI) imports every club through uSync, which takes longer than TUnit's
-    // five-minute hook default. StartTimeout still bounds the wait itself.
+    // five-minute hook default. StartTimeout (30 minutes) bounds the wait itself.
     [Before(TestDiscovery)]
-    [Timeout(20 * 60 * 1000)]
+    [Timeout(35 * 60 * 1000)]
     public static async Task StartAsync(CancellationToken cancellationToken)
     {
         if (!string.Equals(Environment.GetEnvironmentVariable("SITE_RUN_ASPIRE"), "true", StringComparison.OrdinalIgnoreCase))
