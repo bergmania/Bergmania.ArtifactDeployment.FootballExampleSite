@@ -13,7 +13,6 @@
 <head>
     <meta charset="utf-8">
     <title>@title</title>
-    <meta name="description" content="@Model.Value("metaDescription")">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="theme-color" content="#0b1f33">
     <link rel="icon" href="@home.Logo?.GetCropUrl(width: 64)">
@@ -23,13 +22,7 @@
     {
         <style>:root{@clubColours}</style>
     }
-    @foreach (var hreflang in new[] { "da-DK", "en-US" })
-    {
-        @* On the hostname Umbraco matched for this request, not the raw Host header: see the language link in
-           Partials/Site/Header.cshtml for why the URL is relative. *@
-        string? origin = Context.Features.Get<Umbraco.Cms.Web.Common.Routing.UmbracoRouteValues>()?.PublishedRequest.Domain?.Uri.GetLeftPart(UriPartial.Authority);
-        <link rel="alternate" hreflang="@hreflang" href="@(origin is null ? Model.Url(culture: hreflang, mode: UrlMode.Absolute) : origin + Model.Url(culture: hreflang, mode: UrlMode.Relative))">
-    }
+    @await Html.PartialAsync("Site/Seo", Model, new ViewDataDictionary(ViewData) { ["Title"] = title })
     <script>document.documentElement.classList.add("fc-js")</script>
     @* Client-side validation for Umbraco Forms, shipped with the Forms package. *@
     <script src="/App_Plugins/UmbracoForms/assets/aspnet-client-validation/dist/aspnet-validation.min.js" asp-append-version="true"></script>

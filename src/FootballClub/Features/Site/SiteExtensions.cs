@@ -27,7 +27,21 @@ public static class SiteExtensions
         match.HasValue("homeScore") && match.HasValue("awayScore");
 
     public static IEnumerable<Match> Upcoming(this IEnumerable<Match> matches, DateTimeOffset now) =>
-        matches.Where(m => !m.IsPlayed() && m.KickOff >= now.LocalDateTime).OrderBy(m => m.KickOff);
+        matches.Where(m => !m.IsPlayed() && m.KickOffTime() >= now).OrderBy(m => m.KickOff);
+
+    /// <summary>
+    /// Editors enter kick-off as Danish local time without a zone. This pins it to Europe/Copenhagen, so it compares
+    /// correctly on a server running in UTC and reaches the browser with its offset.
+    /// </summary>
+    public static DateTimeOffset KickOffTime(this Match match)
+    {
+        DateTime local = DateTime.SpecifyKind(match.KickOff, DateTimeKind.Unspecified);
+        return new DateTimeOffset(local, Copenhagen.GetUtcOffset(local));
+    }
+
+    private static readonly TimeZoneInfo Copenhagen =
+        TimeZoneInfo.TryFindSystemTimeZoneById("Europe/Copenhagen", out TimeZoneInfo? zone) ? zone
+        : TimeZoneInfo.FindSystemTimeZoneById("Romance Standard Time");
 
     public static IEnumerable<Match> Played(this IEnumerable<Match> matches) =>
         matches.Where(m => m.IsPlayed()).OrderByDescending(m => m.KickOff);
@@ -54,7 +68,9 @@ public static class SiteExtensions
             return null;
         }
 
-        return (small ? c.SmallLogo : null)?.VersionedUrl() ?? c.Logo.VersionedUrl();
+        // Crests show at up to 96px high (fc-crest--lg); twice that covers high-density screens.
+        int width = small ? 96 : 240;
+        return (small ? c.SmallLogo : null)?.Webp(width) ?? c.Logo.Webp(width);
     }
 
     /// <summary>

@@ -12,7 +12,7 @@
         @if (Model.Image is not null)
         {
             <figure class="fc-article__image">
-                <img src="@Model.Image.GetCropUrl(width: 1640, height: 720)" alt="" width="820" height="360">
+                <img src="@Model.Image.Webp(1640, 720)" srcset="@Model.Image.WebpSrcSet(1640, 720, 820, 1230, 1640)" sizes="(min-width: 900px) 820px, 100vw" alt="" width="820" height="360" fetchpriority="high">
             </figure>
         }
         <div class="fc-prose">

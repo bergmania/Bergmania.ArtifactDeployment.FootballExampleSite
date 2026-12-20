@@ -29,7 +29,7 @@
             </div>
             <div>
                 <div class="fc-countdown" data-countdown
-                     data-kickoff="@next.KickOff.ToString("s", System.Globalization.CultureInfo.InvariantCulture)"
+                     data-kickoff="@next.KickOffTime().ToString("yyyy-MM-ddTHH:mm:sszzz", System.Globalization.CultureInfo.InvariantCulture)"
                      data-day="@Umbraco.GetDictionaryValue("Countdown.Day")" data-days="@Umbraco.GetDictionaryValue("Countdown.Days")"
                      data-hour="@Umbraco.GetDictionaryValue("Countdown.Hour")" data-hours="@Umbraco.GetDictionaryValue("Countdown.Hours")"
                      data-minute="@Umbraco.GetDictionaryValue("Countdown.Minute")" data-minutes="@Umbraco.GetDictionaryValue("Countdown.Minutes")"

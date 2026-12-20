@@ -1,4 +1,5 @@
 ﻿@inherits UmbracoViewPage<ContentPage>
+@using FootballClub.Features.Site
 @{
     Layout = "master.cshtml";
 }
@@ -6,7 +7,7 @@
     <div class="fc-wrap @(Model.Image is not null ? "fc-split fc-split--aside" : null)">
         @if (Model.Image is not null)
         {
-            <figure><img src="@Model.Image.GetCropUrl(width: 960)" alt=""></figure>
+            <figure><img src="@Model.Image.Webp(960)" srcset="@Model.Image.WebpSrcSet(960, null, 480, 960, 1440)" sizes="(min-width: 1000px) 960px, 100vw" alt=""></figure>
         }
         <div class="fc-prose">
             <p class="fc-lead">@Model.Intro</p>

@@ -8,7 +8,7 @@
     <section class="fc-video">
         @if (Model.VideoBackground is not null)
         {
-            <img src="@Model.VideoBackground.GetCropUrl(width: 1920)" alt="" loading="lazy">
+            <img src="@Model.VideoBackground.Webp(1920)" srcset="@Model.VideoBackground.WebpSrcSet(1920, null, 640, 1280, 1920)" sizes="100vw" alt="" loading="lazy">
         }
         <div>
             <button type="button" class="fc-play" data-video="@embedUrl" data-caption="@Model.VideoTitle" aria-label="@Model.VideoTitle">@Icons.Svg("play", 32)</button>

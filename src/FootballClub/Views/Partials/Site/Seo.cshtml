@@ -1,0 +1,72 @@
+@inherits UmbracoViewPage
+@using FootballClub.Features.Site
+@using Umbraco.Cms.Core.Models
+@*
+    Canonical, hreflang and link preview tags. URLs use the hostname Umbraco matched for this request, never the raw
+    Host header, so a request on another address can't point search engines elsewhere.
+*@
+@{
+    Home home = Model.Home();
+    string currentCulture = System.Globalization.CultureInfo.CurrentUICulture.Name;
+    string? origin = Context.Features.Get<Umbraco.Cms.Web.Common.Routing.UmbracoRouteValues>()?.PublishedRequest.Domain?.Uri.GetLeftPart(UriPartial.Authority);
+    string? Absolute(string culture) =>
+        origin is null ? Model.Url(culture: culture, mode: UrlMode.Absolute) : origin + Model.Url(culture: culture, mode: UrlMode.Relative);
+    string[] cultures = new[] { "da-DK", "en-US" }.Where(c => Model.IsPublished(c)).ToArray();
+    string? canonical = Absolute(currentCulture);
+    string? description = Model.Description(home);
+    // A page image is cropped to the 1200x630 preview size; the logo is shown whole, so it isn't cropped.
+    MediaWithCrops? image = Model.ShareImage();
+    bool large = image is not null;
+    string? imageUrl = large ? image.Webp(1200, 630) : home.Logo.Webp(512);
+    if (imageUrl is not null && origin is not null && imageUrl.StartsWith('/'))
+    {
+        imageUrl = origin + imageUrl;
+    }
+    string title = ViewData["Title"] as string ?? home.SiteName;
+}
+@if (description is not null)
+{
+    <meta name="description" content="@description">
+}
+@if (canonical is not null && canonical != "#")
+{
+    <link rel="canonical" href="@canonical">
+}
+@foreach (string culture in cultures)
+{
+    <link rel="alternate" hreflang="@culture" href="@Absolute(culture)">
+}
+@if (cultures.Contains("da-DK"))
+{
+    <link rel="alternate" hreflang="x-default" href="@Absolute("da-DK")">
+}
+<meta property="og:site_name" content="@home.SiteName">
+<meta property="og:title" content="@title">
+<meta property="og:type" content="@(Model is NewsArticle ? "article" : "website")">
+<meta property="og:locale" content="@currentCulture.Replace('-', '_')">
+@foreach (string culture in cultures.Where(c => c != currentCulture))
+{
+    <meta property="og:locale:alternate" content="@culture.Replace('-', '_')">
+}
+@if (canonical is not null && canonical != "#")
+{
+    <meta property="og:url" content="@canonical">
+}
+@if (description is not null)
+{
+    <meta property="og:description" content="@description">
+}
+@if (imageUrl is not null)
+{
+    <meta property="og:image" content="@imageUrl">
+}
+@if (large)
+{
+    <meta property="og:image:width" content="1200">
+    <meta property="og:image:height" content="630">
+    <meta name="twitter:card" content="summary_large_image">
+}
+else
+{
+    <meta name="twitter:card" content="summary">
+}

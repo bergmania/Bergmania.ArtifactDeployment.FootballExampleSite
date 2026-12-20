@@ -12,12 +12,16 @@
     --paper: #ffffff;
     --coral: #ff5a3c;
     --coral-dark: #e0432a;
+    /* Text on --coral. ClubTheme sets it to ink or white, whichever reads better on the club's accent. */
+    --on-coral: #0b1f33;
     --line: #dcd6c8;
+    /* Form field borders need 3:1 against white (WCAG 1.4.11); --line is only for decorative rules. */
+    --field: #8f8a7e;
     --muted: #5d6b78;
     --muted-on-dark: #a9b6c3;
     --win: #16794c;
     --loss: #c0392b;
-    --draw: #8a7a3d;
+    --draw: #7a6c35;
 
     --font-sans: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
     --font-display: "Arial Narrow", "Roboto Condensed", "Helvetica Neue Condensed", system-ui, sans-serif;
@@ -33,7 +37,7 @@
 
 /* ---------- Base ---------- */
 *, *::before, *::after { box-sizing: border-box; }
-html { scroll-behavior: smooth; -webkit-text-size-adjust: 100%; }
+html { scroll-behavior: smooth; scroll-padding-top: calc(var(--header-h) + 16px); -webkit-text-size-adjust: 100%; }
 @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } *, *::before, *::after { animation: none !important; transition: none !important; } }
 body {
     margin: 0;
@@ -43,8 +47,9 @@ body {
 }
 img, svg { display: block; max-width: 100%; height: auto; }
 a { color: var(--pitch); text-decoration-thickness: 2px; text-underline-offset: 3px; }
-a:hover { color: var(--coral-dark); }
-:focus-visible { outline: 3px solid var(--coral); outline-offset: 3px; border-radius: 4px; }
+a:hover { color: var(--ink); }
+/* Two rings, white inside and ink outside, so focus shows on light, dark and club-coloured backgrounds alike. */
+:focus-visible { outline: 3px solid var(--paper); outline-offset: 0; box-shadow: 0 0 0 6px var(--ink); border-radius: 4px; }
 h1, h2, h3, h4 {
     margin: 0 0 .5em;
     font-family: var(--font-display);
@@ -62,7 +67,7 @@ p { margin: 0 0 1em; }
 address { font-style: normal; white-space: pre-line; }
 .fc-icon { flex: none; }
 .fc-visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
-.fc-skip { position: absolute; left: 16px; top: -60px; z-index: 100; padding: 10px 16px; background: var(--coral); color: var(--ink); font-weight: 700; border-radius: var(--radius-sm); }
+.fc-skip { position: absolute; left: 16px; top: -60px; z-index: 100; padding: 10px 16px; background: var(--coral); color: var(--on-coral); font-weight: 700; border-radius: var(--radius-sm); }
 .fc-skip:focus { top: 12px; }
 
 .fc-wrap { width: min(100% - 2 * var(--gap), var(--wrap)); margin-inline: auto; }
@@ -93,10 +98,10 @@ address { font-style: normal; white-space: pre-line; }
     min-height: 48px; padding: 12px 24px;
     border: 2px solid transparent; border-radius: 999px;
     font: 700 .95rem/1 var(--font-sans); letter-spacing: .04em; text-transform: uppercase; text-decoration: none;
-    background: var(--coral); color: var(--ink); cursor: pointer;
+    background: var(--coral); color: var(--on-coral); cursor: pointer;
     transition: transform .15s ease, background-color .15s ease, color .15s ease;
 }
-.fc-btn:hover { background: var(--coral-dark); color: var(--paper); transform: translateY(-1px); }
+.fc-btn:hover { background: var(--ink); color: var(--paper); transform: translateY(-1px); }
 .fc-btn--ghost { background: transparent; border-color: currentColor; color: inherit; }
 .fc-btn--ghost:hover { background: var(--chalk); border-color: var(--chalk); color: var(--ink); }
 .fc-btn--quiet { background: var(--ink); color: var(--chalk); }
@@ -116,7 +121,7 @@ address { font-style: normal; white-space: pre-line; }
 .fc-utility a:hover, .fc-utility button:hover { color: var(--chalk); }
 .fc-social { display: flex; gap: 8px; margin: 0; padding: 0; list-style: none; }
 .fc-social a { display: grid; place-items: center; width: 34px; height: 34px; border-radius: 50%; color: inherit; background: rgb(255 255 255 / .08); }
-.fc-social a:hover { background: var(--coral); color: var(--ink); }
+.fc-social a:hover { background: var(--coral); color: var(--on-coral); }
 .fc-topbar .fc-social a { width: 28px; height: 28px; background: none; color: var(--muted-on-dark); }
 .fc-topbar .fc-social a:hover { color: var(--chalk); background: none; }
 
@@ -192,8 +197,9 @@ address { font-style: normal; white-space: pre-line; }
 .fc-carousel__controls { position: absolute; right: 0; bottom: 28px; display: flex; align-items: center; gap: 12px; }
 .fc-carousel__controls button { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; border: 2px solid rgb(255 255 255 / .3); background: transparent; color: var(--chalk); cursor: pointer; }
 .fc-carousel__controls button:hover { border-color: var(--coral); color: var(--coral); }
-.fc-carousel__dots { display: flex; gap: 8px; margin-right: 8px; }
-.fc-carousel__dots button { width: 10px; height: 10px; padding: 0; border: 0; border-radius: 5px; background: rgb(255 255 255 / .3); transition: width .2s ease; }
+/* The visible dot is 10px; the padding makes each a 24x24 target (WCAG 2.5.8). */
+.fc-carousel__dots { display: flex; margin-right: 8px; }
+.fc-carousel__dots button { box-sizing: content-box; width: 10px; height: 10px; padding: 7px; border: 0; border-radius: 12px; background: rgb(255 255 255 / .3); background-clip: content-box; cursor: pointer; transition: width .2s ease; }
 .fc-carousel__dots button[aria-current="true"] { width: 28px; background: var(--coral); }
 .fc-hero .fc-carousel__controls { right: max(var(--gap), calc((100% - var(--wrap)) / 2)); }
 
@@ -291,7 +297,7 @@ a.fc-result:hover { color: var(--ink); box-shadow: var(--shadow); transform: tra
 .fc-video { position: relative; display: grid; place-items: center; min-height: clamp(320px, 45vw, 520px); color: var(--chalk); text-align: center; overflow: hidden; background: var(--ink); }
 .fc-video img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: .55; }
 .fc-video > div { position: relative; padding: var(--gap); }
-.fc-play { display: inline-grid; place-items: center; width: 88px; height: 88px; margin-bottom: 20px; border: 0; border-radius: 50%; background: var(--coral); color: var(--ink); cursor: pointer; box-shadow: 0 0 0 12px rgb(255 90 60 / .25); transition: box-shadow .2s ease; }
+.fc-play { display: inline-grid; place-items: center; width: 88px; height: 88px; margin-bottom: 20px; border: 0; border-radius: 50%; background: var(--coral); color: var(--on-coral); cursor: pointer; box-shadow: 0 0 0 12px rgb(255 90 60 / .25); transition: box-shadow .2s ease; }
 .fc-play:hover { box-shadow: 0 0 0 18px rgb(255 90 60 / .25); }
 .fc-play .fc-icon { margin-left: 4px; fill: currentColor; }
 
@@ -306,7 +312,7 @@ a.fc-result:hover { color: var(--ink); box-shadow: var(--shadow); transform: tra
 .fc-player__body { padding: 16px 20px 20px; background: var(--ink); }
 .fc-player__body h3 { margin: 0 0 4px; }
 .fc-player__body p { margin: 0; color: var(--muted-on-dark); font-size: .9rem; }
-.fc-tag { display: inline-block; margin-bottom: 8px; padding: 3px 10px; border-radius: 999px; background: var(--coral); color: var(--ink); font: 700 .72rem/1.4 var(--font-sans); letter-spacing: .08em; text-transform: uppercase; }
+.fc-tag { display: inline-block; margin-bottom: 8px; padding: 3px 10px; border-radius: 999px; background: var(--coral); color: var(--on-coral); font: 700 .72rem/1.4 var(--font-sans); letter-spacing: .08em; text-transform: uppercase; }
 
 /* ---------- League table ---------- */
 .fc-tablewrap { color: var(--ink); overflow-x: auto; border-radius: var(--radius); background: var(--paper); box-shadow: var(--shadow); }
@@ -377,12 +383,12 @@ a.fc-result:hover { color: var(--ink); box-shadow: var(--shadow); transform: tra
 .fc-dialog iframe { display: block; width: 100%; aspect-ratio: 16 / 9; border: 0; }
 .fc-dialog__bar { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 12px 16px; }
 .fc-dialog__bar button { display: grid; place-items: center; width: 40px; height: 40px; border: 0; border-radius: 50%; background: rgb(255 255 255 / .1); color: var(--chalk); cursor: pointer; }
-.fc-dialog__bar button:hover { background: var(--coral); color: var(--ink); }
+.fc-dialog__bar button:hover { background: var(--coral); color: var(--on-coral); }
 
 /* ---------- Contact ---------- */
 .fc-contactlist { display: grid; gap: 18px; margin: 28px 0 0; padding: 0; list-style: none; }
 .fc-contactlist li { display: flex; gap: 14px; align-items: start; }
-.fc-contactlist .fc-icon { margin-top: 3px; color: var(--coral-dark); }
+.fc-contactlist .fc-icon { margin-top: 3px; color: var(--pitch); }
 .fc-contactlist a { color: var(--ink); }
 .fc-map { height: 450px; background: var(--line); }
 .fc-map .leaflet-container { width: 100%; height: 450px !important; }
@@ -394,10 +400,10 @@ a.fc-result:hover { color: var(--ink); box-shadow: var(--shadow); transform: tra
 .fc-input,
 .fc-form input.text, .fc-form input[type="email"], .fc-form input[type="text"], .fc-form input[type="tel"], .fc-form textarea {
     width: 100%; max-width: none; min-height: 50px; padding: 12px 16px;
-    border: 2px solid var(--line); border-radius: var(--radius-sm); background: var(--paper); color: var(--ink);
+    border: 2px solid var(--field); border-radius: var(--radius-sm); background: var(--paper); color: var(--ink);
     font: inherit;
 }
-.fc-input:focus, .fc-form input:focus, .fc-form textarea:focus { outline: none; border-color: var(--pitch); box-shadow: 0 0 0 4px rgb(22 121 76 / .15); }
+.fc-input:focus, .fc-form input:focus, .fc-form textarea:focus { border-color: var(--ink); }
 .fc-form textarea { min-height: 160px; resize: vertical; }
 .fc-check { display: flex; gap: 10px; align-items: start; font-weight: 400; }
 .fc-check input { width: 18px; height: 18px; margin-top: 3px; accent-color: var(--pitch); }
@@ -414,9 +420,9 @@ a.fc-result:hover { color: var(--ink); box-shadow: var(--shadow); transform: tra
 .fc-form .dataconsent .field-validation-error, .fc-form .dataconsent .field-validation-valid { flex-basis: 100%; }
 .fc-form input[type="submit"], .fc-form button[type="submit"] {
     min-height: 48px; padding: 12px 28px; border: 0; border-radius: 999px;
-    background: var(--coral); color: var(--ink); font: 700 .95rem/1 var(--font-sans); letter-spacing: .04em; text-transform: uppercase; cursor: pointer;
+    background: var(--coral); color: var(--on-coral); font: 700 .95rem/1 var(--font-sans); letter-spacing: .04em; text-transform: uppercase; cursor: pointer;
 }
-.fc-form input[type="submit"]:hover, .fc-form button[type="submit"]:hover { background: var(--coral-dark); color: var(--paper); }
+.fc-form input[type="submit"]:hover, .fc-form button[type="submit"]:hover { background: var(--ink); color: var(--paper); }
 .fc-form .umbraco-forms-submitmessage { display: block; padding: 16px 0; font-weight: 700; }
 .fc-member { max-width: 520px; margin-inline: auto; }
 .fc-member p.fc-switch { margin: 24px 0 0; color: var(--muted); }

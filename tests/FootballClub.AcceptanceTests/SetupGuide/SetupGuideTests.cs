@@ -62,6 +62,23 @@ public sealed class SetupGuideTests
         await Assert.That(status).IsEqualTo(HttpStatusCode.OK);
     }
 
+    [Test]
+    public async Task Get_RobotsTxt_DisallowsEverything(CancellationToken cancellationToken)
+    {
+        (HttpStatusCode status, string body) = await GetAsync("/robots.txt", cancellationToken);
+
+        await Assert.That(status).IsEqualTo(HttpStatusCode.OK);
+        await Assert.That(body).Contains("Disallow: /\n");
+    }
+
+    [Test]
+    public async Task Get_SitemapXml_IsNotFound(CancellationToken cancellationToken)
+    {
+        (HttpStatusCode status, _) = await GetAsync("/sitemap.xml", cancellationToken);
+
+        await Assert.That(status).IsEqualTo(HttpStatusCode.NotFound);
+    }
+
     private static async Task<(HttpStatusCode Status, string Body)> GetAsync(string path, CancellationToken cancellationToken)
     {
         using HttpResponseMessage response = await Http.Client.GetAsync(new Uri(TestSettings.NoClubUrl!, path), cancellationToken);

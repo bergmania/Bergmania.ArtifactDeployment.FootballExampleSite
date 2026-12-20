@@ -1,4 +1,5 @@
 ﻿@inherits UmbracoViewPage<Player>
+@using FootballClub.Features.Site
 @inject TimeProvider Time
 @{
     Layout = "master.cshtml";
@@ -21,7 +22,7 @@
 <section class="fc-section">
     <div class="fc-wrap fc-profile">
         <figure class="fc-profile__image">
-            <img src="@(Model.DetailImage?.GetCropUrl(width: 720) ?? Model.Photo.VersionedUrl())" alt="">
+            <img src="@(Model.DetailImage.Webp(720) ?? Model.Photo.Webp(720))" alt="">
         </figure>
         <div>
             <span class="fc-tag">@Model.Position</span>

@@ -4,7 +4,7 @@
     <div class="fc-wrap fc-split" data-reveal>
         @if (Model.AboutImage is not null)
         {
-            <figure><img src="@Model.AboutImage.GetCropUrl(width: 1140)" alt="" width="570" height="321" loading="lazy"></figure>
+            <figure><img src="@Model.AboutImage.Webp(1140)" srcset="@Model.AboutImage.WebpSrcSet(1140, null, 570, 1140)" sizes="(min-width: 1000px) 570px, 100vw" alt="" width="570" height="321" loading="lazy"></figure>
         }
         <div>
             <p class="fc-kicker">@Model.AboutTitle</p>

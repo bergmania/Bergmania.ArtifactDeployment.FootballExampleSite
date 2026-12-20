@@ -34,7 +34,8 @@
                     </div>
                     @if (slide.Image is not null)
                     {
-                        <figure><img src="@slide.Image.VersionedUrl()" alt="" width="330" height="634" fetchpriority="@(i == 0 ? "high" : "auto")" loading="@(i == 0 ? "eager" : "lazy")"></figure>
+                        @* The figure is hidden below 801px (club.css), so phones get a 1px placeholder instead of the image. *@
+                        <figure><picture><source media="(min-width: 801px)" srcset="@slide.Image.Webp(330) 1x, @slide.Image.Webp(660) 2x"><img src="data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==" alt="" width="330" height="634" fetchpriority="@(i == 0 ? "high" : "auto")" loading="@(i == 0 ? "eager" : "lazy")"></picture></figure>
                     }
                 </div>
             }

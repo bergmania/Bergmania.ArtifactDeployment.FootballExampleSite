@@ -42,7 +42,7 @@
                 @Model.MatchReport
                 @if (Model.MatchImage is not null)
                 {
-                    <img src="@Model.MatchImage.GetCropUrl(width: 1640)" alt="" loading="lazy">
+                    <img src="@Model.MatchImage.Webp(1640)" srcset="@Model.MatchImage.WebpSrcSet(1640, null, 820, 1230, 1640)" sizes="(min-width: 900px) 820px, 100vw" alt="" loading="lazy">
                 }
             </div>
         }

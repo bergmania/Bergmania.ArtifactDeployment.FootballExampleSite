@@ -20,7 +20,7 @@
                 <div class="fc-sponsors">
                     @foreach (var sponsor in home.Sponsors)
                     {
-                        <img src="@sponsor.VersionedUrl()" alt="@sponsor.Name" loading="lazy">
+                        <img src="@sponsor.Webp(320)" alt="@sponsor.Name" loading="lazy">
                     }
                 </div>
             }
@@ -31,7 +31,7 @@
                 @foreach (var article in news)
                 {
                     <li>
-                        <img src="@article.Image?.GetCropUrl(width: 128, height: 128)" alt="" width="64" height="64" loading="lazy">
+                        <img src="@article.Image.Webp(128, 128)" alt="" width="64" height="64" loading="lazy">
                         <div>
                             <a href="@article.Url()">@article.Name</a>
                             <time datetime="@article.PublishDate.ToString("yyyy-MM-dd")">@article.PublishDate.ToString(dateFormat)</time>
@@ -41,7 +41,7 @@
             </ul>
         </section>
         <section class="fc-footer__brand">
-            <a href="@home.Url()"><img src="@home.FooterLogo.VersionedUrl()" alt="@home.SiteName" width="70" height="116" loading="lazy"></a>
+            <a href="@home.Url()"><img src="@home.FooterLogo.Webp(140)" alt="@home.SiteName" width="70" height="116" loading="lazy"></a>
             <p>@home.FooterText</p>
             <ul class="fc-contactlist">
                 @if (!string.IsNullOrWhiteSpace(home.Address))
