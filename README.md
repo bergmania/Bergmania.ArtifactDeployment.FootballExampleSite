@@ -67,7 +67,9 @@ flowchart LR
     testdevslot -- pass --> devswap[Swap into dev] --> testdev[Tests on dev]
     testdevslot -- fail --> devreject[Reject dev slot]
     testdev --> gslot{{Approve live-slot}} --> slot[Deploy to live slot] --> testslot[Tests on slot]
-    testslot -- pass --> gswap{{Approve live}} --> swap[Swap] --> testlive[Tests on live]
+    testslot -- pass --> swap[Swap] --> testlive[Tests on live]
+    testslot -- fail --> ganyway{{Approve live: swap anyway}} --> swap
+    ganyway -- rejected --> reject[Reject the slot]
     testslot -- fail --> reject[Reject slot]
     testdev --> gdirect{{Approve live-direct-with-downtime}} --> wait[15 s to cancel] --> live[Deploy to live] --> testlive
     testlive -- fail --> grollback{{Approve live-rollback}} --> rollback[New run: previous artifact via slot]
@@ -77,7 +79,7 @@ Dev goes through its own deployment slot without any approval: the artifact land
 
 After the dev tests pass, the run waits with two boxes in its graph: **Live via slot** and **Live direct (downtime)**. Click **Review deployments**, approve the way you want and reject the other one. Leave both waiting if the build should stay on dev; a later run doesn't need them.
 
-- **Live via slot**: deploys to live's deployment slot and runs the read-only tests against the slot while live keeps serving the old version. Green tests wait for one more approval, on `live`, before the swap, so you can look at the slot first. Red tests reject the slot, and live is untouched. If you never approve the swap, the slot expires on its own after about two hours.
+- **Live via slot**: deploys to live's deployment slot and runs the read-only tests against the slot while live keeps serving the old version. Green tests swap at once, so the slot can't expire while it waits for someone. Red tests stop at **Swap anyway**, which waits for an approval on `live`: approve it to swap regardless (for a test you know is flaky), reject it to reject the slot. Live is untouched until the swap. Decide within about two hours, or Cloud expires the slot.
 - **Live direct (downtime)**: counts down 15 seconds, so you can still cancel the run, then deploys straight to live, which is unavailable while it restarts. Use it when the old and new code can't run side by side on the same database, for example after a breaking change to document types.
 
 Either way, the read-only tests run against live at the end. If they fail, a **Roll back live** box waits for approval on `live-rollback`. Approving it starts **Promote an artifact to live (manual)** with the artifact live ran before, through the slot, so the rollback has no downtime. That new run asks for its own approvals and tests the old version on the slot before it swaps back. Rejecting the unused way marks the run as failed in GitHub; look at the jobs to see what actually happened. Pull requests only build.
@@ -127,6 +129,8 @@ SITE_URL=http://havnebyen-fc.localhost:27424 NO_CLUB_SITE_URL=https://localhost:
 `SITE_URL` is a club on its own hostname. `NO_CLUB_SITE_URL` is an address without a club, for the setup guide tests; they're skipped without it.
 
 Set `SITE_ALLOW_WRITES=true` to also run the tests that create a member and a contact form entry. Only do that against local or dev.
+
+The tests write with `acceptance-{guid}@example.test` addresses. `.test` is a reserved domain, so no real visitor has one. The site deletes members and form entries with such an address once an hour, when they're older than 30 minutes (`Features/TestData`, configured under `TestDataCleanup`). Automate's run history and any emails the runs sent aren't cleaned up.
 
 Or let the tests start the whole Aspire stack themselves (Docker needed, see [Run locally with Aspire](#run-locally-with-aspire)). Stop a running AppHost first, since both use the same ports:
 

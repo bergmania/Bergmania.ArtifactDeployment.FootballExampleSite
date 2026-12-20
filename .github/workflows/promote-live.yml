@@ -1,7 +1,8 @@
 # Manual fallback to the Pipeline workflow: promote any earlier artifact to live, for example to roll back,
 # after a manual approval on the "live" GitHub environment.
-#   slot:   deploy to live's deployment slot, run the acceptance tests against the slot, then swap if they pass
-#           and reject if they fail. Live keeps serving the old version until the swap.
+#   slot:   deploy to live's deployment slot, run the acceptance tests against the slot, then swap if they pass.
+#           If they fail, approve "Swap anyway" to swap or reject it to drop the slot. Live keeps serving the old
+#           version until the swap.
 #   direct: deploy straight to live, for releases where the old and new code can't run side by side on the
 #           same database (breaking schema or content changes), then run the read-only tests against live.
 name: Promote an artifact to live (manual)
@@ -122,8 +123,8 @@ jobs:
           expires=$(dotnet umbraco cloud deployments status --deployment-id "$DEPLOYMENT_ID" -o json | jq -r '.swapExpiresUtc // empty' | sed -E 's/\.[0-9]+//') || true
           [ -z "$expires" ] && exit 0
           deadline=$(TZ=Europe/Copenhagen date -d "$expires" '+%d-%m-%Y %H:%M')
-          echo "::notice title=Swap before $deadline::Approve the swap before $deadline (Copenhagen time), or Cloud expires the slot."
-          echo "Swap before **$deadline** (Copenhagen time), or Cloud expires the slot." >> "$GITHUB_STEP_SUMMARY"
+          echo "::notice title=Slot expires $deadline::Green tests swap at once. If they fail, decide on 'Swap anyway' before $deadline (Copenhagen time)."
+          echo "If the slot tests fail, decide on 'Swap anyway' before **$deadline** (Copenhagen time), or Cloud expires the slot." >> "$GITHUB_STEP_SUMMARY"
 
   test-slot:
     name: Test the slot
@@ -140,9 +141,50 @@ jobs:
       allow-writes: false
       ref: ${{ needs.resolve.outputs.sha }}
 
+  # The deploy was approved already, so green slot tests swap without a second approval.
   swap:
     name: Swap slot into live
     if: inputs.mode == 'slot' && needs.test-slot.result == 'success'
+    needs: [deploy, test-slot]
+    runs-on: ubuntu-latest
+    env:
+      UMBRACO_CLOUD_API_KEY: ${{ secrets.UMBRACO_CLOUD_API_KEY }}
+      UMBRACO_CLOUD_PROJECT_ID: ${{ vars.UMBRACO_CLOUD_PROJECT_ID }}
+    steps:
+      - uses: actions/checkout@v6
+
+      - uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Restore the Umbraco CLI
+        run: dotnet tool restore
+
+      # An expired slot can't be swapped; fail with what to do instead of a Cloud error.
+      - name: Check the slot hasn't expired
+        shell: bash
+        env:
+          DEPLOYMENT_ID: ${{ needs.deploy.outputs.deploymentId }}
+        run: |
+          reason=$(dotnet umbraco cloud deployments status --deployment-id "$DEPLOYMENT_ID" -o json 2>/dev/null | jq -r '.failureReason // empty') || true
+          if [ "$reason" = "Expired" ]; then
+            echo "::error title=Slot expired::The slot waited too long for the swap. Run this workflow again to deploy and test it again."
+            exit 1
+          fi
+
+      # Only swap the deployment that was tested.
+      - name: Swap
+        env:
+          DEPLOYMENT_ID: ${{ needs.deploy.outputs.deploymentId }}
+        run: >
+          dotnet umbraco cloud deployments swap -e live
+          --deployment-id "$DEPLOYMENT_ID"
+          --no-progress
+
+  # Red slot tests leave the choice to a person: approve on "live" to swap anyway, reject to drop the slot.
+  swap-anyway:
+    name: Swap anyway (slot tests failed)
+    if: always() && inputs.mode == 'slot' && needs.deploy.result == 'success' && needs.test-slot.result == 'failure'
     needs: [deploy, test-slot]
     runs-on: ubuntu-latest
     environment:
@@ -184,8 +226,8 @@ jobs:
 
   reject:
     name: Reject the slot
-    if: always() && inputs.mode == 'slot' && needs.deploy.result == 'success' && needs.test-slot.result != 'success'
-    needs: [deploy, test-slot]
+    if: always() && inputs.mode == 'slot' && needs.deploy.result == 'success' && needs.test-slot.result != 'success' && needs.swap-anyway.result != 'success'
+    needs: [deploy, test-slot, swap-anyway]
     runs-on: ubuntu-latest
     env:
       UMBRACO_CLOUD_API_KEY: ${{ secrets.UMBRACO_CLOUD_API_KEY }}
@@ -207,11 +249,12 @@ jobs:
           dotnet umbraco cloud deployments reject -e live
           --deployment-id "$DEPLOYMENT_ID"
           --no-progress
+          || echo "::warning::Could not reject the slot. It may have expired already."
 
   test-live:
     name: Test live
-    if: always() && (needs.swap.result == 'success' || (inputs.mode == 'direct' && needs.deploy.result == 'success'))
-    needs: [resolve, deploy, swap]
+    if: always() && (needs.swap.result == 'success' || needs.swap-anyway.result == 'success' || (inputs.mode == 'direct' && needs.deploy.result == 'success'))
+    needs: [resolve, deploy, swap, swap-anyway]
     uses: ./.github/workflows/acceptance-tests.yml
     with:
       site-url: ${{ vars.LIVE_CLUB_URL }}
