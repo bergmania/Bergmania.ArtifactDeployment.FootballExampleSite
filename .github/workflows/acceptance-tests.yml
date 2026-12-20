@@ -80,6 +80,21 @@ jobs:
           done
           echo "The site did not report ready in time"; exit 1
 
+      # Each image size is made the first time someone asks for it, which on a fresh deployment can take longer
+      # than a browser test waits. Ask for the images of the pages the browser tests open once, one at a time.
+      # Only paths under /media on the site itself are fetched; failures here don't fail the job.
+      - name: Warm up the images
+        if: ${{ !inputs.smoke }}
+        env:
+          SITE_URL: ${{ inputs.site-url }}
+        run: |
+          for page in / /galleri/ /holdet/; do
+            curl -s --max-time 30 "${SITE_URL%/}$page" \
+              | grep -oE '/media/[^" ,]+' | sed 's/&amp;/\&/g' | sort -u \
+              | while read -r media; do curl -s -o /dev/null --max-time 60 "${SITE_URL%/}$media" || true; done
+          done
+          echo "Images warmed up"
+
       - name: Run the tests
         env:
           SITE_URL: ${{ inputs.site-url }}
