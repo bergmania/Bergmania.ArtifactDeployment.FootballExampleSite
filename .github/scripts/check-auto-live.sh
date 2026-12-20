@@ -35,10 +35,20 @@ while read -r run sha; do
      && ! jq -e 'index("Roll back live (after swap)")' <<<"$jobs" >/dev/null; then
     last_live=$sha; break
   fi
-done < <(api "actions/workflows/pipeline.yml/runs?branch=main&per_page=50" \
-  -q '.workflow_runs[] | select(.path == ".github/workflows/pipeline.yml" and .head_branch == "main" and .event != "pull_request") | "\(.id) \(.head_sha)"')
+done < <(api "actions/workflows/pipeline.yml/runs?branch=main&per_page=50" | jq -r --arg repo "$GITHUB_REPOSITORY" '.workflow_runs[]
+    | select(.path == ".github/workflows/pipeline.yml" and .head_branch == "main" and .head_repository.full_name == $repo)
+    | select(.event == "push" or (.event == "workflow_dispatch" and .triggering_actor.login == "github-actions[bot]"))
+    | "\(.id) \(.head_sha)"')
 
 [ -n "$last_live" ] || auto false "No earlier swap into live found: live waits for an approval."
+git merge-base --is-ancestor "$last_live" origin/main 2>/dev/null || git merge-base --is-ancestor "$last_live" "$GITHUB_SHA" \
+  || auto false "Live's ${last_live::7} isn't on main: live waits for an approval."
+
+# A manual promotion or rollback (promote-live.yml) since then may have put something else on live: let a person look.
+baseline_time=$(git show -s --format=%cI "$last_live")
+promoted=$(api "actions/workflows/promote-live.yml/runs?per_page=20" | jq -r --arg t "$(date -u -d "$baseline_time" +%FT%TZ 2>/dev/null || TZ=UTC date -j -f %Y-%m-%dT%H:%M:%S%z "$(sed 's/:\([0-9][0-9]\)$/\1/' <<<"$baseline_time")" +%FT%TZ)" \
+  '[.workflow_runs[] | select(.conclusion == "success" and .created_at > $t)] | length')
+[ "$promoted" = 0 ] || auto false "Live was promoted by hand since ${last_live::7}: live waits for an approval."
 git merge-base --is-ancestor "$last_live" "$GITHUB_SHA" || auto false "Live's ${last_live::7} isn't behind this commit: live waits for an approval."
 
 for commit in $(git rev-list --first-parent "$last_live..$GITHUB_SHA"); do
