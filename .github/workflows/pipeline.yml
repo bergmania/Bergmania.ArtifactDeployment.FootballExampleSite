@@ -60,6 +60,10 @@ jobs:
     needs: build
     runs-on: ubuntu-latest
     timeout-minutes: 75
+    env:
+      # The cached SQL Server volume keeps the sa password it was created with, so every run must use the same one.
+      # Only for the throwaway container on the runner; nothing outside the job can reach it.
+      ASPIRE_SQL_PASSWORD: Aspire-CI-only-Pw1
     steps:
       - uses: actions/checkout@v6
 
@@ -86,7 +90,7 @@ jobs:
         uses: actions/cache/restore@v4
         with:
           path: ${{ runner.temp }}/aspire-volumes
-          key: aspire-volumes-${{ hashFiles('src/FootballClub/uSync/**') }}
+          key: aspire-volumes-v2-${{ hashFiles('src/FootballClub/uSync/**') }}
 
       - name: Load them into Docker volumes
         if: steps.volumes.outputs.cache-hit == 'true'
@@ -117,7 +121,7 @@ jobs:
         uses: actions/cache/save@v4
         with:
           path: ${{ runner.temp }}/aspire-volumes
-          key: aspire-volumes-${{ hashFiles('src/FootballClub/uSync/**') }}
+          key: aspire-volumes-v2-${{ hashFiles('src/FootballClub/uSync/**') }}
 
       - name: Run the suite against the Aspire stack
         env:
