@@ -52,7 +52,13 @@ To start over with an empty database, stop the AppHost and remove the `sql-*` an
 
 ## Deployment pipeline
 
-One workflow, `pipeline.yml`, takes every push to `main` from build to live. Live is never reached without your approval.
+One workflow, `pipeline.yml`, takes every push to `main` from build to live. Before anything is deployed, it runs the unit tests and the whole acceptance suite against the Aspire stack. Live waits for your approval, except for Dependabot updates.
+
+### Dependabot updates
+
+Dependabot (`.github/dependabot.yml`) opens one pull request a day with every new minor and patch version of the NuGet packages, and one for the GitHub Actions. Majors are left to you. When a Dependabot pull request is green (build, unit tests and the Aspire suite), the "Merge the Dependabot update" job merges it and starts the pipeline on `main` with live `auto`: the update goes through dev and the live slot to live without approvals. Red slot tests reject the slot instead of waiting for "Swap anyway". A failed test after the swap still waits for you to approve the rollback.
+
+The automatic run deploys through the `live-slot-auto` environment, which GitHub creates on first use without protection rules. Give it a deployment branch rule for `main` in the repository settings if you like; the workflow already only uses it for runs on `main`.
 
 ```mermaid
 flowchart LR

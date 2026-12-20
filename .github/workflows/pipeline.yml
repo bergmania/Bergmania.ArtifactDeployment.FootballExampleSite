@@ -6,6 +6,10 @@
 #                letting it time out) rejects the slot.
 # Leave it waiting to keep the build on dev only. For breaking changes, where old and new code can't share the
 # database, deploy straight to live with "Promote an artifact to live (manual)" and mode direct.
+# Dependabot's minor and patch updates need no one: a green pull request (build, unit tests and the Aspire suite) is
+# merged by "Merge the Dependabot update", which starts this workflow on main with live "auto". That run takes the
+# update through dev and the live slot to live without approvals. Red slot tests reject the slot instead of waiting
+# for "Swap anyway"; a failed test after the swap still waits for a person to approve the rollback.
 # The live jobs have no concurrency group on purpose: a job waiting for approval holds its group, so a waiting run
 # would block a newer one. The approval already keeps live deployments from overlapping.
 name: Pipeline
@@ -15,6 +19,12 @@ on:
     branches: [main]
   pull_request:
   workflow_dispatch:
+    inputs:
+      live:
+        description: "manual: live waits for an approval. auto: green tests go all the way to live (main only)."
+        type: choice
+        options: [manual, auto]
+        default: manual
 
 permissions:
   contents: read
@@ -40,10 +50,69 @@ jobs:
       - name: Unit tests
         run: dotnet run --project tests/FootballClub.UnitTests -c Release --no-build
 
+  # The whole acceptance suite against the site on SQL Server, Azurite and Mailpit (the Aspire AppHost), before
+  # anything is deployed.
+  aspire-tests:
+    name: Aspire tests
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v6
+
+      - uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: 10.0.x
+
+      # The site's launch profile also listens on https, which needs a development certificate.
+      - name: Create a development certificate
+        run: dotnet dev-certs https
+
+      - name: Build the tests
+        run: dotnet build tests/FootballClub.AcceptanceTests
+
+      - name: Install Chromium for Playwright
+        run: pwsh tests/FootballClub.AcceptanceTests/bin/Debug/net10.0/playwright.ps1 install --with-deps chromium
+
+      - name: Run the suite against the Aspire stack
+        env:
+          SITE_RUN_ASPIRE: "true"
+        run: dotnet run --project tests/FootballClub.AcceptanceTests --no-build
+
+  # A green Dependabot pull request with only minor and patch updates is merged, and the merge goes on to live.
+  # A merge made with GITHUB_TOKEN starts no workflow, so this job starts the pipeline on main itself.
+  merge-dependabot:
+    name: Merge the Dependabot update
+    # Both the pull request and this run must come from Dependabot, so a person's push to its branch isn't merged.
+    if: github.event_name == 'pull_request' && github.actor == 'dependabot[bot]' && github.event.pull_request.user.login == 'dependabot[bot]'
+    needs: [build, aspire-tests]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      pull-requests: write
+      actions: write
+    steps:
+      - name: Read the update
+        id: metadata
+        uses: dependabot/fetch-metadata@v2
+        with:
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Merge and take it live
+        if: steps.metadata.outputs.update-type != 'version-update:semver-major'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          PR_URL: ${{ github.event.pull_request.html_url }}
+        run: |
+          # The approval is only a record; it needs "Allow GitHub Actions to create and approve pull requests".
+          gh pr review --approve "$PR_URL" --body "Build, unit tests and the Aspire suite are green." || echo "::notice::Could not approve; merging anyway."
+          gh pr merge --squash --delete-branch "$PR_URL"
+          gh workflow run pipeline.yml --repo "$GITHUB_REPOSITORY" --ref main -f live=auto
+
   upload:
     name: Upload artifact
     if: github.event_name != 'pull_request'
-    needs: build
+    needs: [build, aspire-tests]
     runs-on: ubuntu-latest
     outputs:
       artifactId: ${{ steps.upload.outputs.artifactId }}
@@ -226,8 +295,9 @@ jobs:
     name: Live via slot
     needs: [upload, test-dev]
     runs-on: ubuntu-latest
+    # live-slot asks for an approval. live-slot-auto doesn't: only a run on main started with live "auto" uses it.
     environment:
-      name: live-slot
+      name: ${{ github.event_name == 'workflow_dispatch' && inputs.live == 'auto' && github.ref == 'refs/heads/main' && 'live-slot-auto' || 'live-slot' }}
       url: ${{ vars.LIVE_SLOT_URL }}
     outputs:
       deploymentId: ${{ steps.deploy.outputs.deploymentId }}
@@ -347,7 +417,8 @@ jobs:
   # Red slot tests leave the choice to a person: approve on "live" to swap anyway, reject to drop the slot.
   swap-anyway:
     name: Swap anyway (slot tests failed)
-    if: always() && needs.deploy-live-slot.result == 'success' && needs.test-live-slot.result == 'failure'
+    # Nobody watches an automatic run, so it rejects the slot instead of waiting.
+    if: always() && needs.deploy-live-slot.result == 'success' && needs.test-live-slot.result == 'failure' && inputs.live != 'auto'
     needs: [deploy-live-slot, test-live-slot]
     runs-on: ubuntu-latest
     environment:

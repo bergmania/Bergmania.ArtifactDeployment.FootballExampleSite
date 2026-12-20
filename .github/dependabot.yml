@@ -1,0 +1,36 @@
+# Every minor and patch update, as soon as it's out, in one pull request per ecosystem. Majors are left to people:
+# they can break the site or need code changes. A green pull request (build, unit tests and the Aspire suite) is
+# merged and taken all the way to live by the pipeline's "Merge the Dependabot update" job.
+version: 2
+updates:
+  - package-ecosystem: nuget
+    directory: /
+    schedule:
+      interval: daily
+      time: "06:00"
+      timezone: Europe/Copenhagen
+    open-pull-requests-limit: 10
+    ignore:
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]
+    groups:
+      # One pull request keeps packages that must move together (Umbraco.Cms and its add-ons, Aspire, TUnit) in step.
+      nuget-minor-and-patch:
+        update-types: [minor, patch]
+    commit-message:
+      prefix: Update
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: daily
+      time: "06:00"
+      timezone: Europe/Copenhagen
+    ignore:
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]
+    groups:
+      actions-minor-and-patch:
+        update-types: [minor, patch]
+    commit-message:
+      prefix: Update
