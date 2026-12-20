@@ -65,12 +65,37 @@ public static class AspireSite
         s_app = await builder.BuildAsync(timeout.Token);
         await s_app.StartAsync(timeout.Token);
         await s_app.ResourceNotifications.WaitForResourceHealthyAsync("footballclub", timeout.Token);
+        await WaitForClubContentAsync(timeout.Token);
 
         Environment.SetEnvironmentVariable("SITE_URL", SiteOrigin);
         Environment.SetEnvironmentVariable("CLUB_SITE_URL", ClubOrigin);
         Environment.SetEnvironmentVariable("NO_CLUB_SITE_URL", NoClubOrigin);
         Environment.SetEnvironmentVariable("SITE_ALLOW_WRITES", "true");
         Environment.SetEnvironmentVariable("MAILPIT_URL", s_app.GetEndpoint("mailpit", "http").ToString());
+    }
+
+    // Healthy only means Umbraco runs. On a fresh database uSync may still be importing the clubs, and until then
+    // a club's address shows the setup guide. Wait until the home page is the club's own.
+    private static async Task WaitForClubContentAsync(CancellationToken cancellationToken)
+    {
+        using HttpClient client = new() { Timeout = TimeSpan.FromSeconds(30) };
+        while (true)
+        {
+            try
+            {
+                string html = await client.GetStringAsync(SiteOrigin, cancellationToken);
+                if (html.Contains("Havnebyen", StringComparison.OrdinalIgnoreCase))
+                {
+                    return;
+                }
+            }
+            catch (HttpRequestException)
+            {
+                // Not answering yet.
+            }
+
+            await Task.Delay(TimeSpan.FromSeconds(5), cancellationToken);
+        }
     }
 
     [After(TestSession)]

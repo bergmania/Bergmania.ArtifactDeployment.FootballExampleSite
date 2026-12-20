@@ -124,13 +124,13 @@ jobs:
           SITE_RUN_ASPIRE: "true"
         run: dotnet run --project tests/FootballClub.AcceptanceTests --no-build
 
-      # The site's own log says why it didn't start or what went wrong in a test. Warnings and errors only.
+      # The site's own log says why it didn't start or what went wrong in a test: warnings, errors and uSync.
       - name: Show the site's log
         if: failure()
         run: |
           shopt -s nullglob
           for log in src/FootballClub/umbraco/Logs/*.json; do
-            jq -r 'select(."@l" == "Warning" or ."@l" == "Error" or ."@l" == "Fatal") | "\(."@t") \(."@l") \(.SourceContext // "") \(."@mt" // "" | .[0:300]) \(."@x" // "" | .[0:1500])"' "$log" | tail -n 80
+            jq -r 'select(."@l" == "Warning" or ."@l" == "Error" or ."@l" == "Fatal" or ((.SourceContext // "") | startswith("uSync"))) | "\(."@t") \(."@l") \(.SourceContext // "") \(."@mt" // "" | .[0:300]) \(."@x" // "" | .[0:1500])"' "$log" | tail -n 200
           done
 
   # A green Dependabot pull request with only minor and patch updates is merged, and the merge goes on to live.
