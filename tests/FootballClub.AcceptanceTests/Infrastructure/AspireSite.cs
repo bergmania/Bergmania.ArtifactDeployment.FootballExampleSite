@@ -1,6 +1,8 @@
 using Aspire.Hosting;
 using Aspire.Hosting.ApplicationModel;
 using Aspire.Hosting.Testing;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
 
 namespace FootballClub.AcceptanceTests.Infrastructure;
 
@@ -36,6 +38,15 @@ public static class AspireSite
             ["DcpPublisher:RandomizePorts=false"],
             (options, _) => options.DisableDashboard = true,
             timeout.Token);
+
+        // On CI, print the resources' own logs (the site's included), so a failed start says why.
+        if (string.Equals(Environment.GetEnvironmentVariable("CI"), "true", StringComparison.OrdinalIgnoreCase))
+        {
+            builder.Services.AddLogging(logging => logging
+                .AddConsole()
+                .SetMinimumLevel(LogLevel.Warning)
+                .AddFilter("FootballClub.AppHost.Resources", LogLevel.Information));
+        }
 
         // Three matches a page, so the demo clubs' fixtures and results span several pages and the pager is tested.
         IResourceWithEnvironment site = builder.Resources.OfType<IResourceWithEnvironment>().Single(r => r.Name == "footballclub");

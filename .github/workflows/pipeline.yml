@@ -71,8 +71,9 @@ jobs:
       - name: Create a development certificate
         run: dotnet dev-certs https
 
-      - name: Build the tests
-        run: dotnet build tests/FootballClub.AcceptanceTests
+      # The AppHost runs the site from its build output, so build all of it, not only the tests.
+      - name: Build
+        run: dotnet build FootballClub.slnx
 
       - name: Install Chromium for Playwright
         run: pwsh tests/FootballClub.AcceptanceTests/bin/Debug/net10.0/playwright.ps1 install --with-deps chromium
@@ -81,6 +82,15 @@ jobs:
         env:
           SITE_RUN_ASPIRE: "true"
         run: dotnet run --project tests/FootballClub.AcceptanceTests --no-build
+
+      # The site's own log says why it didn't start or what went wrong in a test. Warnings and errors only.
+      - name: Show the site's log
+        if: failure()
+        run: |
+          shopt -s nullglob
+          for log in src/FootballClub/umbraco/Logs/*.json; do
+            jq -r 'select(."@l" == "Warning" or ."@l" == "Error" or ."@l" == "Fatal") | "\(."@t") \(."@l") \(.SourceContext // "") \(."@mt" // "" | .[0:300]) \(."@x" // "" | .[0:1500])"' "$log" | tail -n 80
+          done
 
   # A green Dependabot pull request with only minor and patch updates is merged, and the merge goes on to live.
   # A merge made with GITHUB_TOKEN starts no workflow, so this job starts the pipeline on main itself.
@@ -311,7 +321,7 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: read
-      deployments: read
+      actions: read
       pull-requests: read
     outputs:
       auto: ${{ steps.check.outputs.auto }}
