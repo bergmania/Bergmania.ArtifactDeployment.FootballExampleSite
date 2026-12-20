@@ -24,15 +24,19 @@ public static class AspireSite
     private static DistributedApplication? s_app;
 
     // Before discovery, because the skip attributes read the settings when tests are registered.
+    // A first boot on empty containers (CI) imports every club through uSync, which takes longer than TUnit's
+    // five-minute hook default. StartTimeout still bounds the wait itself.
     [Before(TestDiscovery)]
-    public static async Task StartAsync()
+    [Timeout(20 * 60 * 1000)]
+    public static async Task StartAsync(CancellationToken cancellationToken)
     {
         if (!string.Equals(Environment.GetEnvironmentVariable("SITE_RUN_ASPIRE"), "true", StringComparison.OrdinalIgnoreCase))
         {
             return;
         }
 
-        using CancellationTokenSource timeout = new(StartTimeout);
+        using CancellationTokenSource timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        timeout.CancelAfter(StartTimeout);
 
         IDistributedApplicationTestingBuilder builder = await DistributedApplicationTestingBuilder.CreateAsync<Projects.FootballClub_AppHost>(
             ["DcpPublisher:RandomizePorts=false"],
