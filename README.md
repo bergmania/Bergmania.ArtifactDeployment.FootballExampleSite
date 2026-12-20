@@ -50,6 +50,16 @@ To start over with an empty database, stop the AppHost and remove the `sql-*` an
 | `tools/media/generate_media.py` | Draws every image in `wwwroot/media` (needs Pillow). |
 | `.github/workflows` | The deployment pipeline. |
 
+## Branches
+
+GitHub flow: `main` is always deployable, and every change reaches it through a pull request.
+
+- Branch from `main` for each change (`feature/...`, `fix/...`, `docs/...`) and keep the branch short-lived.
+- `main` is protected: no direct pushes, also not for admins. A pull request can be merged once `Build` (build and unit tests) and `Aspire tests` are green. No approval is required.
+- Pull requests are squash-merged, and the branch is deleted after the merge.
+- A merge to `main` starts the pipeline below. A hotfix is just a short `fix/` branch.
+- Dependabot's pull requests follow the same rules; the pipeline merges the green minor and patch ones itself.
+
 ## Deployment pipeline
 
 One workflow, `pipeline.yml`, takes every push to `main` from build to live. Before anything is deployed, it runs the unit tests and the whole acceptance suite against the Aspire stack. Live waits for your approval, except for Dependabot updates.
