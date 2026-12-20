@@ -98,15 +98,22 @@ jobs:
         with:
           github-token: ${{ secrets.GITHUB_TOKEN }}
 
+      # Only minor and patch updates, so anything else (a major, or an update type fetch-metadata can't tell) waits
+      # for a person.
       - name: Merge and take it live
-        if: steps.metadata.outputs.update-type != 'version-update:semver-major'
+        if: steps.metadata.outputs.update-type == 'version-update:semver-minor' || steps.metadata.outputs.update-type == 'version-update:semver-patch'
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           PR_URL: ${{ github.event.pull_request.html_url }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
         run: |
+          # Every commit must be Dependabot's, so nothing a person added rides along unreviewed.
+          others=$(gh pr view "$PR_URL" --json commits -q '[.commits[].authors[].login | select(. != "dependabot[bot]" and . != "dependabot")] | length')
+          [ "$others" = 0 ] || { echo "::error::The pull request has commits by someone other than Dependabot."; exit 1; }
           # The approval is only a record; it needs "Allow GitHub Actions to create and approve pull requests".
           gh pr review --approve "$PR_URL" --body "Build, unit tests and the Aspire suite are green." || echo "::notice::Could not approve; merging anyway."
-          gh pr merge --squash --delete-branch "$PR_URL"
+          # Merges only the commit these tests ran on; a newer push to the branch makes this fail.
+          gh pr merge --squash --delete-branch --match-head-commit "$HEAD_SHA" "$PR_URL"
           gh workflow run pipeline.yml --repo "$GITHUB_REPOSITORY" --ref main -f live=auto
 
   upload:
@@ -291,13 +298,46 @@ jobs:
 
   # ---- Live through the deployment slot ----------------------------------------------------------------------------
 
+  # Decides whether this run may go to live without an approval: only when the merge job started it (as
+  # github-actions[bot]) on main with live "auto", and the commit it deploys was written by Dependabot.
+  check-auto-live:
+    name: Check for an automatic live deployment
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    outputs:
+      auto: ${{ steps.check.outputs.auto }}
+    steps:
+      - uses: actions/checkout@v6
+        if: github.event_name == 'workflow_dispatch' && inputs.live == 'auto'
+
+      - name: Check
+        id: check
+        shell: bash
+        env:
+          WANTS_AUTO: ${{ github.event_name == 'workflow_dispatch' && inputs.live == 'auto' }}
+          ACTOR: ${{ github.triggering_actor }}
+        run: |
+          if [ "$WANTS_AUTO" != true ]; then
+            echo "auto=false" >> "$GITHUB_OUTPUT"; exit 0
+          fi
+          author=$(git log -1 --format=%an)
+          if [ "$GITHUB_REF" = refs/heads/main ] && [ "$ACTOR" = "github-actions[bot]" ] && [ "$author" = "dependabot[bot]" ]; then
+            echo "auto=true" >> "$GITHUB_OUTPUT"
+            echo "Automatic live deployment of Dependabot's $(git log -1 --format=%h)" >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "::error::live 'auto' is only for the Dependabot merge job (ref $GITHUB_REF, started by $ACTOR, commit by $author)."
+            exit 1
+          fi
+
   deploy-live-slot:
     name: Live via slot
-    needs: [upload, test-dev]
     runs-on: ubuntu-latest
-    # live-slot asks for an approval. live-slot-auto doesn't: only a run on main started with live "auto" uses it.
+    # live-slot asks for an approval. live-slot-auto doesn't, so only the merge job's own start of the pipeline on
+    # main may use it: a person who starts the workflow with live "auto" still gets live-slot and its approval.
+    # check-auto-live also stops the run unless the commit it deploys is Dependabot's.
+    needs: [upload, test-dev, check-auto-live]
     environment:
-      name: ${{ github.event_name == 'workflow_dispatch' && inputs.live == 'auto' && github.ref == 'refs/heads/main' && 'live-slot-auto' || 'live-slot' }}
+      name: ${{ needs.check-auto-live.outputs.auto == 'true' && 'live-slot-auto' || 'live-slot' }}
       url: ${{ vars.LIVE_SLOT_URL }}
     outputs:
       deploymentId: ${{ steps.deploy.outputs.deploymentId }}
@@ -418,8 +458,8 @@ jobs:
   swap-anyway:
     name: Swap anyway (slot tests failed)
     # Nobody watches an automatic run, so it rejects the slot instead of waiting.
-    if: always() && needs.deploy-live-slot.result == 'success' && needs.test-live-slot.result == 'failure' && inputs.live != 'auto'
-    needs: [deploy-live-slot, test-live-slot]
+    if: always() && needs.deploy-live-slot.result == 'success' && needs.test-live-slot.result == 'failure' && needs.check-auto-live.outputs.auto != 'true'
+    needs: [deploy-live-slot, test-live-slot, check-auto-live]
     runs-on: ubuntu-latest
     environment:
       name: live
