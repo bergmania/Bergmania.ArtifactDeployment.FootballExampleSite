@@ -25,6 +25,9 @@ on:
         type: choice
         options: [manual, auto]
         default: manual
+      sha:
+        description: "For live auto: the merge commit the Dependabot merge job handed over."
+        required: false
 
 permissions:
   contents: read
@@ -114,7 +117,8 @@ jobs:
           gh pr review --approve "$PR_URL" --body "Build, unit tests and the Aspire suite are green." || echo "::notice::Could not approve; merging anyway."
           # Merges only the commit these tests ran on; a newer push to the branch makes this fail.
           gh pr merge --squash --delete-branch --match-head-commit "$HEAD_SHA" "$PR_URL"
-          gh workflow run pipeline.yml --repo "$GITHUB_REPOSITORY" --ref main -f live=auto
+          merged=$(gh pr view "$PR_URL" --json mergeCommit -q .mergeCommit.oid)
+          gh workflow run pipeline.yml --repo "$GITHUB_REPOSITORY" --ref main -f live=auto -f sha="$merged"
 
   upload:
     name: Upload artifact
@@ -298,43 +302,38 @@ jobs:
 
   # ---- Live through the deployment slot ----------------------------------------------------------------------------
 
-  # Decides whether this run may go to live without an approval: only when the merge job started it (as
-  # github-actions[bot]) on main with live "auto", and the commit it deploys was written by Dependabot.
+  # Decides whether this run may go to live without an approval. See .github/scripts/check-auto-live.sh: only the
+  # merge job's own run for its merge commit, and only when every commit since live's is a merged Dependabot update.
+  # Otherwise the run goes on with live-slot and its approval.
   check-auto-live:
     name: Check for an automatic live deployment
     if: github.event_name != 'pull_request'
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      deployments: read
+      pull-requests: read
     outputs:
       auto: ${{ steps.check.outputs.auto }}
     steps:
       - uses: actions/checkout@v6
-        if: github.event_name == 'workflow_dispatch' && inputs.live == 'auto'
+        with:
+          fetch-depth: 0
 
       - name: Check
         id: check
-        shell: bash
         env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           WANTS_AUTO: ${{ github.event_name == 'workflow_dispatch' && inputs.live == 'auto' }}
           ACTOR: ${{ github.triggering_actor }}
-        run: |
-          if [ "$WANTS_AUTO" != true ]; then
-            echo "auto=false" >> "$GITHUB_OUTPUT"; exit 0
-          fi
-          author=$(git log -1 --format=%an)
-          if [ "$GITHUB_REF" = refs/heads/main ] && [ "$ACTOR" = "github-actions[bot]" ] && [ "$author" = "dependabot[bot]" ]; then
-            echo "auto=true" >> "$GITHUB_OUTPUT"
-            echo "Automatic live deployment of Dependabot's $(git log -1 --format=%h)" >> "$GITHUB_STEP_SUMMARY"
-          else
-            echo "::error::live 'auto' is only for the Dependabot merge job (ref $GITHUB_REF, started by $ACTOR, commit by $author)."
-            exit 1
-          fi
+          MERGED_SHA: ${{ inputs.sha }}
+        run: .github/scripts/check-auto-live.sh
 
   deploy-live-slot:
     name: Live via slot
     runs-on: ubuntu-latest
     # live-slot asks for an approval. live-slot-auto doesn't, so only the merge job's own start of the pipeline on
     # main may use it: a person who starts the workflow with live "auto" still gets live-slot and its approval.
-    # check-auto-live also stops the run unless the commit it deploys is Dependabot's.
     needs: [upload, test-dev, check-auto-live]
     environment:
       name: ${{ needs.check-auto-live.outputs.auto == 'true' && 'live-slot-auto' || 'live-slot' }}
