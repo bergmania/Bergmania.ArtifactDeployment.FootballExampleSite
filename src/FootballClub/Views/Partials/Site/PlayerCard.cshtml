@@ -1,11 +1,23 @@
 @inherits UmbracoViewPage<Player>
 @using FootballClub.Features.Site
+@{
+    // See Site/NewsCard.cshtml for CardHeading and Eager.
+    bool h2 = ViewData["CardHeading"] as int? == 2;
+    bool eager = ViewData["Eager"] as bool? == true;
+}
 <a class="fc-player" href="@Model.Url()">
     <span class="fc-player__number" aria-hidden="true">@Model.ShirtNumber</span>
-    <figure><img src="@Model.Photo.Webp(560)" alt="" loading="lazy"></figure>
+    <figure><img src="@Model.Photo.Webp(560)" srcset="@Model.Photo.WebpSrcSet(560, null, 280, 560)" sizes="(min-width: 800px) 280px, 50vw" @Model.Photo.SizeAttributes(280) alt="" @(eager ? Html.Raw("fetchpriority=\"high\"") : Html.Raw("loading=\"lazy\""))></figure>
     <div class="fc-player__body">
         <span class="fc-tag">@Model.Position</span>
-        <h3>@Model.Name</h3>
+        @if (h2)
+        {
+            <h2 class="fc-player__name">@Model.Name</h2>
+        }
+        else
+        {
+            <h3>@Model.Name</h3>
+        }
         <p>#@Model.ShirtNumber · @Model.Nationality · @Model.Goals @Umbraco.GetDictionaryValue("Player.Goals").ToLowerInvariant()</p>
     </div>
 </a>

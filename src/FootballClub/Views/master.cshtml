@@ -16,7 +16,16 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="theme-color" content="#0b1f33">
     <link rel="icon" href="@home.Logo?.GetCropUrl(width: 64)">
-    <link rel="stylesheet" href="/App_Plugins/UmbracoForms/assets/themes/default/style.min.css" asp-append-version="true">
+    @if (ViewData["RendersForm"] as bool? == true)
+    {
+        <link rel="stylesheet" href="/App_Plugins/UmbracoForms/assets/themes/default/style.min.css" asp-append-version="true">
+    }
+    else
+    {
+        @* Only the footer's newsletter form needs it here, and that loads later, so don't hold up the page for it. *@
+        <link rel="stylesheet" href="/App_Plugins/UmbracoForms/assets/themes/default/style.min.css" asp-append-version="true" media="print" onload="this.media='all'">
+        <noscript><link rel="stylesheet" href="/App_Plugins/UmbracoForms/assets/themes/default/style.min.css" asp-append-version="true"></noscript>
+    }
     <link rel="stylesheet" href="/assets/css/club.css" asp-append-version="true">
     @if (home.CssVariables() is { } clubColours)
     {
@@ -35,12 +44,13 @@
 <body>
     <a class="fc-skip" href="#main">@Umbraco.GetDictionaryValue("Common.SkipToContent")</a>
     @await Html.PartialAsync("Site/Header", Model)
-    @if (Model is not Home)
-    {
-        @await Html.PartialAsync("Site/Banner")
-    }
-    @await RenderSectionAsync("hero", required: false)
+    @* The page heading and hero are part of the page's own content, so they sit inside main. *@
     <main id="main">
+        @if (Model is not Home)
+        {
+            @await Html.PartialAsync("Site/Banner")
+        }
+        @await RenderSectionAsync("hero", required: false)
         @RenderBody()
     </main>
     @await Html.PartialAsync("Site/Footer", home)

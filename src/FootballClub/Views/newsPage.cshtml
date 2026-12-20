@@ -10,9 +10,9 @@
             <p class="fc-lead">@Model.Intro</p>
         }
         <div class="fc-news">
-            @foreach (NewsArticle article in articles)
+            @for (int i = 0; i < articles.Count; i++)
             {
-                @await Html.PartialAsync("Site/NewsCard", article)
+                @await Html.PartialAsync("Site/NewsCard", articles[i], new ViewDataDictionary(ViewData) { ["CardHeading"] = 2, ["Eager"] = i == 0 })
             }
         </div>
     </div>

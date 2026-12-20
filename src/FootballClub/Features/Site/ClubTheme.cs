@@ -13,6 +13,7 @@ public static partial class ClubTheme
 {
     private const string Ink = "#0b1f33";
     private const string White = "#ffffff";
+    private const string Chalk = "#f6f3ec";
     private const double TextContrast = 4.5;
 
     /// <summary>
@@ -31,9 +32,9 @@ public static partial class ClubTheme
         List<string> declarations = [];
         if (primary is not null)
         {
-            // The primary colour is link text on the light page and the background of white text, so darken it
-            // until white on it (and it on the light page) reaches 4.5:1.
-            string pitch = DarkenUntilReadable(primary, White);
+            // The primary colour is link text on the light page and the background of the chalk text in the pitch
+            // sections, so darken it until chalk on it (and so white, and it on the light page) reaches 4.5:1.
+            string pitch = DarkenUntilReadable(primary, Chalk);
             declarations.Add($"--pitch:{pitch}");
             declarations.Add($"--pitch-dark:color-mix(in srgb,{pitch} 70%,#000)");
         }

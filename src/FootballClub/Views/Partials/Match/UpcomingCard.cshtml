@@ -2,6 +2,8 @@
 @using FootballClub.Features.Site
 @{
     Match m = Model;
+    // The fixtures page passes CardHeading 2, as its cards sit right under the h1.
+    string heading = ViewData["CardHeading"] as int? == 2 ? "h2" : "h3";
 }
 <article class="fc-fixture">
     <time class="fc-date" datetime="@m.KickOffTime().ToString("yyyy-MM-ddTHH:mmzzz", System.Globalization.CultureInfo.InvariantCulture)">
@@ -9,11 +11,11 @@
         <span>@m.KickOff.ToString("MMM")</span>
     </time>
     <div>
-        <h3 class="fc-fixture__teams">
-            <span><img class="fc-crest fc-crest--sm" src="@m.HomeTeam.LogoUrl(small: true)" alt="">@m.HomeTeam?.Name</span>
+        @Html.Raw($"<{heading} class=\"fc-fixture__teams\">")
+            <span><img class="fc-crest fc-crest--sm" src="@m.HomeTeam.LogoUrl(small: true)" @m.HomeTeam.LogoSize(small: true) alt="">@m.HomeTeam?.Name</span>
             <span class="fc-versus__vs">@Umbraco.GetDictionaryValue("Match.Versus")</span>
-            <span><img class="fc-crest fc-crest--sm" src="@m.AwayTeam.LogoUrl(small: true)" alt="">@m.AwayTeam?.Name</span>
-        </h3>
+            <span><img class="fc-crest fc-crest--sm" src="@m.AwayTeam.LogoUrl(small: true)" @m.AwayTeam.LogoSize(small: true) alt="">@m.AwayTeam?.Name</span>
+        @Html.Raw($"</{heading}>")
         <div class="fc-fixture__meta">
             <span>@Icons.Svg("clock", 16) @m.KickOff.ToString("t")</span>
             <span>@Icons.Svg("map-pin", 16) @m.Venue</span>

@@ -18,7 +18,7 @@
         <div class="fc-fixtures">
             @foreach (Match match in upcoming)
             {
-                @await Html.PartialAsync("Match/UpcomingCard", match)
+                @await Html.PartialAsync("Match/UpcomingCard", match, new ViewDataDictionary(ViewData) { ["CardHeading"] = 2 })
             }
         </div>
     </div>

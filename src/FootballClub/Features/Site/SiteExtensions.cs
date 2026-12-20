@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.Html;
 using Umbraco.Cms.Core.Models.PublishedContent;
 using Umbraco.Cms.Web.Common.PublishedModels;
 using Umbraco.Extensions;
@@ -68,10 +69,17 @@ public static class SiteExtensions
             return null;
         }
 
-        // Crests show at up to 96px high (fc-crest--lg); twice that covers high-density screens.
-        int width = small ? 96 : 240;
-        return (small ? c.SmallLogo : null)?.Webp(width) ?? c.Logo.Webp(width);
+        return LogoMedia(c, small).Webp(LogoWidth(small));
     }
+
+    /// <summary>width and height attributes for the crest that <see cref="LogoUrl"/> returns.</summary>
+    public static IHtmlContent LogoSize(this IPublishedContent? club, bool small = false) =>
+        club is Club c ? LogoMedia(c, small).SizeAttributes(LogoWidth(small)) : HtmlString.Empty;
+
+    // Crests show at up to 96px high (fc-crest--lg); twice that covers high-density screens.
+    private static int LogoWidth(bool small) => small ? 96 : 240;
+
+    private static IPublishedContent? LogoMedia(Club club, bool small) => (small ? club.SmallLogo : null) ?? club.Logo;
 
     /// <summary>
     /// The media file's URL with a cache buster that changes when the media item is saved, the same value

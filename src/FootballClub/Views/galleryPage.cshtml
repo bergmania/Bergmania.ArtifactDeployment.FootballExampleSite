@@ -10,12 +10,15 @@
             <p class="fc-lead">@Model.Intro</p>
         }
         <div class="fc-gallery">
+            @{ bool first = true; }
             @foreach (var image in Model.Images ?? [])
             {
+                @* The caption below names the button, so the image itself has an empty alt and isn't read twice. *@
                 <button type="button" data-lightbox="@image.Webp(1600)" data-caption="@image.Name">
-                    <img src="@image.Webp(480, 360)" srcset="@image.WebpSrcSet(480, 360, 480, 960)" sizes="(min-width: 800px) 33vw, 100vw" alt="@image.Name" width="480" height="360" loading="lazy">
+                    <img src="@image.Webp(480, 360)" srcset="@image.WebpSrcSet(480, 360, 480, 960)" sizes="(min-width: 800px) 33vw, 100vw" alt="" width="480" height="360" @(first ? Html.Raw("fetchpriority=\"high\"") : Html.Raw("loading=\"lazy\""))>
                     <span>@image.Name</span>
                 </button>
+                first = false;
             }
         </div>
     </div>

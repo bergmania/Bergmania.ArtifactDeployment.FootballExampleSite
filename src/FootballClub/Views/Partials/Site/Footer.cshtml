@@ -20,7 +20,7 @@
                 <div class="fc-sponsors">
                     @foreach (var sponsor in home.Sponsors)
                     {
-                        <img src="@sponsor.Webp(320)" alt="@sponsor.Name" loading="lazy">
+                        <img src="@sponsor.Webp(320)" @sponsor.SizeAttributes(320) alt="@sponsor.Name" loading="lazy">
                     }
                 </div>
             }

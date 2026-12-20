@@ -1,4 +1,5 @@
 using System.Globalization;
+using Microsoft.AspNetCore.Html;
 using Umbraco.Cms.Core.Models.PublishedContent;
 using Umbraco.Extensions;
 
@@ -16,6 +17,23 @@ public static class ImageExtensions
     /// <summary>The image resized to <paramref name="width"/> (and <paramref name="height"/>, cropped) as WebP.</summary>
     public static string? Webp(this IPublishedContent? media, int width, int? height = null) =>
         media?.GetCropUrl(width: width, height: height, furtherOptions: WebpFormat);
+
+    /// <summary>
+    /// width and height attributes for the image shown <paramref name="width"/> wide, from the upload's own size, so
+    /// the browser keeps room for it before it loads. Empty when the size isn't known.
+    /// </summary>
+    public static IHtmlContent SizeAttributes(this IPublishedContent? media, int width)
+    {
+        int originalWidth = media?.Value<int>("umbracoWidth") ?? 0;
+        int originalHeight = media?.Value<int>("umbracoHeight") ?? 0;
+        if (originalWidth <= 0 || originalHeight <= 0)
+        {
+            return HtmlString.Empty;
+        }
+
+        int height = (int)Math.Round(width * (double)originalHeight / originalWidth);
+        return new HtmlString(string.Create(CultureInfo.InvariantCulture, $"width=\"{width}\" height=\"{height}\""));
+    }
 
     /// <summary>
     /// A srcset with the image at each width, keeping the aspect ratio of <paramref name="width"/> by

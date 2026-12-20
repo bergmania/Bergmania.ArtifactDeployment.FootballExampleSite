@@ -1,13 +1,26 @@
 @inherits UmbracoViewPage<NewsArticle>
 @using FootballClub.Features.Site
+@{
+    // A list page passes CardHeading 2 (its cards sit right under the h1) and Eager for the first card, which is
+    // usually the largest thing in view.
+    bool h2 = ViewData["CardHeading"] as int? == 2;
+    bool eager = ViewData["Eager"] as bool? == true;
+}
 <article class="fc-card">
-    <figure><img src="@Model.Image.Webp(800, 450)" srcset="@Model.Image.WebpSrcSet(800, 450, 400, 800)" sizes="(min-width: 800px) 400px, 100vw" alt="" width="800" height="450" loading="lazy"></figure>
+    <figure><img src="@Model.Image.Webp(800, 450)" srcset="@Model.Image.WebpSrcSet(800, 450, 400, 800)" sizes="(min-width: 800px) 400px, 100vw" alt="" width="800" height="450" @(eager ? Html.Raw("fetchpriority=\"high\"") : Html.Raw("loading=\"lazy\""))></figure>
     <div class="fc-card__body">
         <div class="fc-card__meta">
             <time datetime="@Model.PublishDate.ToString("yyyy-MM-dd")">@Model.PublishDate.ToString(Umbraco.GetDictionaryValue("Format.Date"))</time>
             <span>@Model.Author</span>
         </div>
-        <h3><a href="@Model.Url()">@Model.Name</a></h3>
+        @if (h2)
+        {
+            <h2 class="fc-card__title"><a href="@Model.Url()">@Model.Name</a></h2>
+        }
+        else
+        {
+            <h3><a href="@Model.Url()">@Model.Name</a></h3>
+        }
         <p>@Model.Teaser</p>
         <span class="fc-more" aria-hidden="true">@Umbraco.GetDictionaryValue("Common.ReadMore") @Icons.Svg("arrow-right", 18)</span>
     </div>

@@ -15,7 +15,8 @@
             <div class="fc-heading">
                 <h2>@Model.TableTitle</h2>
             </div>
-            <div class="fc-tablewrap">
+            @* Focusable so keyboard users can scroll it sideways on a narrow screen. *@
+            <div class="fc-tablewrap" tabindex="0" role="region" aria-label="@Model.TableTitle">
                 <table class="fc-table">
                     <thead>
                         <tr>
@@ -33,7 +34,7 @@
                             TableRow row = rows[i];
                             <tr class="@(row.Club?.Key == Model.OurClub?.Key ? "is-us" : null)">
                                 <td>@(i + 1)</td>
-                                <td><span class="fc-table__club"><img class="fc-crest fc-crest--sm" src="@row.Club.LogoUrl(small: true)" alt="">@row.Club?.Name</span></td>
+                                <td><span class="fc-table__club"><img class="fc-crest fc-crest--sm" src="@row.Club.LogoUrl(small: true)" @row.Club.LogoSize(small: true) alt="">@row.Club?.Name</span></td>
                                 <td>@row.Won</td>
                                 <td>@row.Drawn</td>
                                 <td>@row.Lost</td>

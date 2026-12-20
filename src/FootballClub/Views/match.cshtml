@@ -11,7 +11,7 @@
     <div class="fc-wrap fc-article">
         <div class="fc-scoreboard">
             <div>
-                <img class="fc-crest fc-crest--lg" src="@Model.HomeTeam.LogoUrl()" alt="">
+                <img class="fc-crest fc-crest--lg" src="@Model.HomeTeam.LogoUrl()" @Model.HomeTeam.LogoSize() alt="">
                 <h2>@Model.HomeTeam?.Name</h2>
             </div>
             <div>
@@ -26,7 +26,7 @@
                 }
             </div>
             <div>
-                <img class="fc-crest fc-crest--lg" src="@Model.AwayTeam.LogoUrl()" alt="">
+                <img class="fc-crest fc-crest--lg" src="@Model.AwayTeam.LogoUrl()" @Model.AwayTeam.LogoSize() alt="">
                 <h2>@Model.AwayTeam?.Name</h2>
             </div>
         </div>
