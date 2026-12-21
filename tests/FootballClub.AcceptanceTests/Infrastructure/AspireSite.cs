@@ -39,7 +39,7 @@ public static class AspireSite
         timeout.CancelAfter(StartTimeout);
 
         IDistributedApplicationTestingBuilder builder = await DistributedApplicationTestingBuilder.CreateAsync<Projects.FootballClub_AppHost>(
-            ["DcpPublisher:RandomizePorts=false"],
+            AppHostArguments(),
             (options, _) => options.DisableDashboard = true,
             timeout.Token);
 
@@ -65,12 +65,52 @@ public static class AspireSite
         s_app = await builder.BuildAsync(timeout.Token);
         await s_app.StartAsync(timeout.Token);
         await s_app.ResourceNotifications.WaitForResourceHealthyAsync("footballclub", timeout.Token);
+        await WaitForClubContentAsync(timeout.Token);
 
         Environment.SetEnvironmentVariable("SITE_URL", SiteOrigin);
         Environment.SetEnvironmentVariable("CLUB_SITE_URL", ClubOrigin);
         Environment.SetEnvironmentVariable("NO_CLUB_SITE_URL", NoClubOrigin);
         Environment.SetEnvironmentVariable("SITE_ALLOW_WRITES", "true");
         Environment.SetEnvironmentVariable("MAILPIT_URL", s_app.GetEndpoint("mailpit", "http").ToString());
+    }
+
+    // CI restores a cached SQL Server volume, whose sa password must match the one Aspire gives the container. Aspire
+    // generates a new one per run unless the parameter is set, so CI sets ASPIRE_SQL_PASSWORD. Locally the generated
+    // password is kept in the AppHost's user secrets.
+    private static string[] AppHostArguments()
+    {
+        string? sqlPassword = Environment.GetEnvironmentVariable("ASPIRE_SQL_PASSWORD");
+        return string.IsNullOrEmpty(sqlPassword)
+            ? ["DcpPublisher:RandomizePorts=false"]
+            : ["DcpPublisher:RandomizePorts=false", $"Parameters:sql-password={sqlPassword}"];
+    }
+
+    // Healthy only means Umbraco runs. On a fresh database uSync may still be importing the clubs, and until then
+    // a club's address shows the setup guide. Wait until the home page is the club's own.
+    private static async Task WaitForClubContentAsync(CancellationToken cancellationToken)
+    {
+        using HttpClient client = new() { Timeout = TimeSpan.FromSeconds(30) };
+        while (true)
+        {
+            try
+            {
+                string html = await client.GetStringAsync(SiteOrigin, cancellationToken);
+                if (html.Contains("Havnebyen", StringComparison.OrdinalIgnoreCase))
+                {
+                    return;
+                }
+            }
+            catch (HttpRequestException)
+            {
+                // Not answering yet.
+            }
+            catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+            {
+                throw new TimeoutException($"The site is healthy, but {SiteOrigin} never showed the club. Did uSync import the content?");
+            }
+
+            await Task.Delay(TimeSpan.FromSeconds(5), cancellationToken);
+        }
     }
 
     [After(TestSession)]
