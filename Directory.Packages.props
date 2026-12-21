@@ -10,6 +10,7 @@
     <UmbracoAppLocalIcuVersion Condition="'$(UmbracoAppLocalIcuVersion)' == ''">72.1.0.3</UmbracoAppLocalIcuVersion>
   </PropertyGroup>
   <ItemGroup>
+    <PackageVersion Include="Microsoft.Bcl.Cryptography" Version="10.0.16" />
     <PackageVersion Include="Umbraco.Cloud.Cms" Version="17.2.6" />
     <PackageVersion Include="Umbraco.Cloud.StorageProviders.AzureBlob" Version="17.2.0" />
     <PackageVersion Include="Umbraco.Cms" Version="17.9.0" />
