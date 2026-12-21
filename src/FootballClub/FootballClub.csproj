@@ -21,6 +21,11 @@
     <PackageReference Include="uSync.Forms" />
     <PackageReference Include="uSync.Automate" />
     <PackageReference Include="Bergmania.OpenStreetMap" />
+    <!-- Pins a transitive package to a version without a known vulnerability. -->
+    <PackageReference Include="Microsoft.Bcl.Cryptography" />
+    <!-- Item condition, not a conditional ItemGroup: Dependabot adds new references to a group that already has
+         PackageReference items, so every reference stays in this unconditional group. -->
+    <PackageReference Include="Microsoft.ICU.ICU4C.Runtime" Condition="'$(UmbracoUseAppLocalIcu)' == 'true'" />
   </ItemGroup>
 
   <ItemGroup>
@@ -54,7 +59,6 @@
   </PropertyGroup>
 
   <ItemGroup Condition="'$(UmbracoUseAppLocalIcu)' == 'true'">
-    <PackageReference Include="Microsoft.ICU.ICU4C.Runtime" />
     <RuntimeHostConfigurationOption Include="System.Globalization.AppLocalIcu" Value="$(UmbracoAppLocalIcuVersion)" />
   </ItemGroup>
 

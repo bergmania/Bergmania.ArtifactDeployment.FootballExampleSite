@@ -156,10 +156,27 @@ jobs:
         with:
           github-token: ${{ secrets.GITHUB_TOKEN }}
 
-      # Only minor and patch updates, so anything else (a major, or an update type fetch-metadata can't tell) waits
-      # for a person.
+      # Security updates for transitive packages leave the old version out of the commit message, so fetch-metadata
+      # reports no update type. Read it from the title ("Bump X from 1.2.3 to 1.2.4") instead.
+      - name: Work out the update type
+        id: type
+        env:
+          TYPE: ${{ steps.metadata.outputs.update-type }}
+          TITLE: ${{ github.event.pull_request.title }}
+        run: |
+          type="$TYPE"
+          re='[Bb]ump [^ ]+ from ([0-9]+)\.([0-9]+)[^ ]* to ([0-9]+)\.([0-9]+)'
+          if [ -z "$type" ] && [[ "$TITLE" =~ $re ]]; then
+            if [ "${BASH_REMATCH[1]}" != "${BASH_REMATCH[3]}" ]; then type=version-update:semver-major
+            elif [ "${BASH_REMATCH[2]}" != "${BASH_REMATCH[4]}" ]; then type=version-update:semver-minor
+            else type=version-update:semver-patch; fi
+          fi
+          echo "Update type: ${type:-unknown}"
+          echo "update-type=$type" >> "$GITHUB_OUTPUT"
+
+      # Only minor and patch updates, so anything else (a major, or an update type nobody can tell) waits for a person.
       - name: Merge and take it live
-        if: steps.metadata.outputs.update-type == 'version-update:semver-minor' || steps.metadata.outputs.update-type == 'version-update:semver-patch'
+        if: steps.type.outputs.update-type == 'version-update:semver-minor' || steps.type.outputs.update-type == 'version-update:semver-patch'
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           PR_URL: ${{ github.event.pull_request.html_url }}
