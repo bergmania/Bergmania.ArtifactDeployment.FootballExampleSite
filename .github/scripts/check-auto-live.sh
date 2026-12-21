@@ -15,7 +15,12 @@ api() { gh api "repos/$GITHUB_REPOSITORY/$1" "${@:2}"; }
 [ "${WANTS_AUTO:-}" = true ] || auto false "Live waits for an approval."
 [ "$GITHUB_REF" = refs/heads/main ] || auto false "Not main ($GITHUB_REF): live waits for an approval."
 [ "${ACTOR:-}" = "github-actions[bot]" ] || auto false "Started by ${ACTOR:-nobody}, not the merge job: live waits for an approval."
-[ "${MERGED_SHA:-}" = "$GITHUB_SHA" ] || auto false "The run is for $GITHUB_SHA, not the merged update ${MERGED_SHA:-}: live waits for an approval."
+# A newer merge landed before this run started, so its own run takes both updates to live. Skip live here rather than
+# wait for an approval nobody needs to give.
+if [ "${MERGED_SHA:-}" != "$GITHUB_SHA" ]; then
+  echo "skip=true" >> "$GITHUB_OUTPUT"
+  auto false "The run is for $GITHUB_SHA, not the merged update ${MERGED_SHA:-}: a newer merge's run takes it to live."
+fi
 
 # A commit counts only if it's the merge of a Dependabot pull request that the merge job (github-actions[bot]) merged.
 merged_by_the_job() {
