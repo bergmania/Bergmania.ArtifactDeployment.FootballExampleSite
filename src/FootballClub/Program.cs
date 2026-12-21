@@ -32,10 +32,11 @@ await app.BootUmbracoAsync();
 
 app.MapDefaultEndpoints();
 
-// The local development certificate only covers "localhost", so the clubs' local hosts (<club>.localhost)
-// are served over plain http instead of being redirected to a certificate error. Every other host is redirected.
+// Local hosts (localhost and <club>.localhost) are served over plain http: the development certificate only
+// covers "localhost", and on Linux (CI) it isn't trusted at all, so a redirect would end in a certificate error
+// (also for Aspire's health check on http://localhost/health). Every other host is redirected to https.
 app.UseWhen(
-    context => !context.Request.Host.Host.EndsWith(".localhost", StringComparison.OrdinalIgnoreCase),
+    context => !IsLocalHost(context.Request.Host.Host),
     branch => branch.UseHttpsRedirection());
 
 app.UseUmbraco()
@@ -54,3 +55,7 @@ app.UseUmbraco()
     });
 
 await app.RunAsync();
+
+static bool IsLocalHost(string host) =>
+    host.Equals("localhost", StringComparison.OrdinalIgnoreCase)
+    || host.EndsWith(".localhost", StringComparison.OrdinalIgnoreCase);

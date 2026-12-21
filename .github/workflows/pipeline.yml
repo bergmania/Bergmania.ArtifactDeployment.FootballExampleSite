@@ -60,6 +60,10 @@ jobs:
     needs: build
     runs-on: ubuntu-latest
     timeout-minutes: 75
+    env:
+      # The cached SQL Server volume keeps the sa password it was created with, so every run must use the same one.
+      # Only for the throwaway container on the runner; nothing outside the job can reach it.
+      ASPIRE_SQL_PASSWORD: Aspire-CI-only-Pw1
     steps:
       - uses: actions/checkout@v6
 
@@ -86,7 +90,7 @@ jobs:
         uses: actions/cache/restore@v4
         with:
           path: ${{ runner.temp }}/aspire-volumes
-          key: aspire-volumes-${{ hashFiles('src/FootballClub/uSync/**') }}
+          key: aspire-volumes-v2-${{ hashFiles('src/FootballClub/uSync/**') }}
 
       - name: Load them into Docker volumes
         if: steps.volumes.outputs.cache-hit == 'true'
@@ -117,20 +121,20 @@ jobs:
         uses: actions/cache/save@v4
         with:
           path: ${{ runner.temp }}/aspire-volumes
-          key: aspire-volumes-${{ hashFiles('src/FootballClub/uSync/**') }}
+          key: aspire-volumes-v2-${{ hashFiles('src/FootballClub/uSync/**') }}
 
       - name: Run the suite against the Aspire stack
         env:
           SITE_RUN_ASPIRE: "true"
         run: dotnet run --project tests/FootballClub.AcceptanceTests --no-build
 
-      # The site's own log says why it didn't start or what went wrong in a test. Warnings and errors only.
+      # The site's own log says why it didn't start or what went wrong in a test: warnings, errors and uSync.
       - name: Show the site's log
         if: failure()
         run: |
           shopt -s nullglob
           for log in src/FootballClub/umbraco/Logs/*.json; do
-            jq -r 'select(."@l" == "Warning" or ."@l" == "Error" or ."@l" == "Fatal") | "\(."@t") \(."@l") \(.SourceContext // "") \(."@mt" // "" | .[0:300]) \(."@x" // "" | .[0:1500])"' "$log" | tail -n 80
+            jq -r 'select(."@l" == "Warning" or ."@l" == "Error" or ."@l" == "Fatal" or ((.SourceContext // "") | startswith("uSync"))) | "\(."@t") \(."@l") \(.SourceContext // "") \(."@mt" // "" | .[0:300]) \(."@x" // "" | .[0:1500])"' "$log" | tail -n 200
           done
 
   # A green Dependabot pull request with only minor and patch updates is merged, and the merge goes on to live.
