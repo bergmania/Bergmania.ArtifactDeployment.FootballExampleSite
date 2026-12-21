@@ -11,7 +11,9 @@
 # update through dev and the live slot to live without approvals. Red slot tests reject the slot instead of waiting
 # for "Swap anyway"; a failed test after the swap still waits for a person to approve the rollback.
 # The live jobs have no concurrency group on purpose: a job waiting for approval holds its group, so a waiting run
-# would block a newer one. The approval already keeps live deployments from overlapping.
+# would block a newer one. The approval already keeps live deployments from overlapping. Automatic runs have no
+# approval, so they queue as whole runs instead (see concurrency below).
+# A failed Dependabot pull request or automatic run opens an issue, so nothing fails without anyone hearing about it.
 name: Pipeline
 
 on:
@@ -31,6 +33,12 @@ on:
 
 permissions:
   contents: read
+
+# Automatic runs (live "auto") wait for each other, so two updates never deploy to live's slot at the same time. A
+# newer waiting run replaces an older waiting one; it carries the older update too. Every other run has its own group.
+concurrency:
+  group: ${{ github.event_name == 'workflow_dispatch' && inputs.live == 'auto' && 'pipeline-auto-live' || format('pipeline-{0}', github.run_id) }}
+  cancel-in-progress: false
 
 # The Cloud API key is only given to the jobs that call the Umbraco CLI, never to the pull request build.
 env:
@@ -173,6 +181,11 @@ jobs:
           fi
           echo "Update type: ${type:-unknown}"
           echo "update-type=$type" >> "$GITHUB_OUTPUT"
+          # Majors are ignored in dependabot.yml, so anything else is unexpected: fail, which opens an issue.
+          case "$type" in
+            version-update:semver-minor|version-update:semver-patch) ;;
+            *) echo "::error::Update type '${type:-unknown}' isn't minor or patch, so the pull request waits for a person."; exit 1 ;;
+          esac
 
       # Only minor and patch updates, so anything else (a major, or an update type nobody can tell) waits for a person.
       - name: Merge and take it live
@@ -387,6 +400,7 @@ jobs:
       pull-requests: read
     outputs:
       auto: ${{ steps.check.outputs.auto }}
+      skip: ${{ steps.check.outputs.skip }}
     steps:
       - uses: actions/checkout@v6
         with:
@@ -407,6 +421,8 @@ jobs:
     # live-slot asks for an approval. live-slot-auto doesn't, so only the merge job's own start of the pipeline on
     # main may use it: a person who starts the workflow with live "auto" still gets live-slot and its approval.
     needs: [upload, test-dev, check-auto-live]
+    # An automatic run overtaken by a newer merge leaves live to that merge's own run, instead of waiting for approval.
+    if: needs.check-auto-live.outputs.skip != 'true'
     environment:
       name: ${{ needs.check-auto-live.outputs.auto == 'true' && 'live-slot-auto' || 'live-slot' }}
       url: ${{ vars.LIVE_SLOT_URL }}
@@ -638,3 +654,43 @@ jobs:
           fi
           gh workflow run promote-live.yml -R "$GITHUB_REPOSITORY" --ref main -f mode=slot -f artifact-id="$PREVIOUS"
           echo "Started a rollback to artifact \`$PREVIOUS\` through the slot. Approve it in the new 'Promote an artifact to live (manual)' run." >> "$GITHUB_STEP_SUMMARY"
+
+  # ---- Tell someone ---------------------------------------------------------------------------------------------------
+  # Dependabot's pull requests and the automatic runs they start have no one watching. A failure opens an issue (or adds
+  # to the open one), which notifies the repository's watchers.
+
+  report-failure:
+    name: Report the failure
+    if: >-
+      always() && contains(needs.*.result, 'failure') && (
+        (github.event_name == 'pull_request' && github.actor == 'dependabot[bot]') ||
+        (github.event_name == 'workflow_dispatch' && inputs.live == 'auto' && github.triggering_actor == 'github-actions[bot]'))
+    needs: [build, aspire-tests, merge-dependabot, upload, deploy-dev-slot, test-dev-slot, swap-dev, reject-dev-slot, test-dev,
+      check-auto-live, deploy-live-slot, test-live-slot, swap, swap-anyway, reject-slot, test-live-after-swap,
+      rollback-after-swap]
+    runs-on: ubuntu-latest
+    permissions:
+      issues: write
+      actions: read
+    steps:
+      - name: Open or update the issue
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          PR_URL: ${{ github.event.pull_request.html_url }}
+          PR_TITLE: ${{ github.event.pull_request.title }}
+        run: |
+          failed=$(gh run view "$GITHUB_RUN_ID" -R "$GITHUB_REPOSITORY" --json jobs -q '.jobs[] | select(.conclusion == "failure") | "- \(.name)"')
+          if [ -n "$PR_URL" ]; then
+            title="Dependabot update not merged"
+            body=$(printf 'The pull request [%s](%s) was not merged automatically.\n\nFailed in [this run](%s):\n%s\n\nFix it, merge it by hand or close it.' "$PR_TITLE" "$PR_URL" "$RUN_URL" "$failed")
+          else
+            title="Automatic live deployment failed"
+            body=$(printf 'The automatic run for `%s` did not reach live cleanly.\n\nFailed in [this run](%s):\n%s\n\nIf the slot tests failed, the slot was rejected and live kept its version. A failed test after the swap waits for an approval of the rollback.' "${GITHUB_SHA::7}" "$RUN_URL" "$failed")
+          fi
+          open=$(gh issue list -R "$GITHUB_REPOSITORY" --state open --search "\"$title\" in:title" --json number -q '.[0].number')
+          if [ -n "$open" ]; then
+            gh issue comment "$open" -R "$GITHUB_REPOSITORY" --body "$body"
+          else
+            gh issue create -R "$GITHUB_REPOSITORY" --title "$title" --body "$body"
+          fi
