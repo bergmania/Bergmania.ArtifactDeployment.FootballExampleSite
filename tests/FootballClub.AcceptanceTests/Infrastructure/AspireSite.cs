@@ -60,7 +60,11 @@ public static class AspireSite
             // every start so the contact form mails. Running the AppHost yourself behaves like Umbraco Cloud:
             // settings only, content from the uSync dashboard.
             .WithEnvironment("uSync__Settings__FirstBootGroup", "All")
-            .WithEnvironment("uSync__Settings__ImportAtStartup", "Settings,Automate");
+            .WithEnvironment("uSync__Settings__ImportAtStartup", "Settings,Automate")
+            // Every test posts from the same address (the runner), and with a warm database the suite sends far more
+            // than 60 posts a minute, so the per-IP limits would answer 429 mid-test. The unit tests cover the limits.
+            .WithEnvironment("SpamProtection__PostsPerMinute", "100000")
+            .WithEnvironment("SpamProtection__SignUpsPerHour", "100000");
 
         s_app = await builder.BuildAsync(timeout.Token);
         await s_app.StartAsync(timeout.Token);
