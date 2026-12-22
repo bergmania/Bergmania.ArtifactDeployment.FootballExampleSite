@@ -1,8 +1,10 @@
 @inherits UmbracoViewPage<Home>
+@using FootballClub.Features.Privacy
 @using FootballClub.Features.Site
 @{
     Home home = Model;
     var news = home.FirstChildOfType<NewsPage>()?.Children<NewsArticle>()?.OrderByDescending(n => n.PublishDate).Take(3) ?? [];
+    string culture = System.Globalization.CultureInfo.CurrentUICulture.Name;
     string dateFormat = Umbraco.GetDictionaryValue("Format.Date");
 }
 <footer class="fc-footer">
@@ -69,6 +71,7 @@
                     {
                         <li><a href="@item.Url()">@item.Name</a></li>
                     }
+                    <li><a href="@PrivacyPage.Url(home, culture)">@PrivacyPage.Title(culture)</a></li>
                 </ul>
             </nav>
         </div>

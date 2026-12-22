@@ -92,7 +92,7 @@ public sealed partial class PageResponseTests
     }
 
     public static IEnumerable<Func<string>> PagesWithoutForms() =>
-        new[] { "/", "/om-klubben/", "/holdet/", "/kampprogram/", "/resultater/", "/nyheder/", "/en/", "/en/news/" }
+        new[] { "/", "/om-klubben/", "/holdet/", "/kampprogram/", "/resultater/", "/nyheder/", "/privatliv/", "/en/", "/en/news/", "/en/privacy/" }
             .Select(path => (Func<string>)(() => path));
 
     [Test]

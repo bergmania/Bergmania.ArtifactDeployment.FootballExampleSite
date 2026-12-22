@@ -1,4 +1,5 @@
 using System.Xml;
+using FootballClub.Features.Privacy;
 using Umbraco.Cms.Core;
 using Umbraco.Cms.Core.Models.PublishedContent;
 using Umbraco.Cms.Core.Routing;
@@ -88,25 +89,36 @@ internal sealed class SeoFilesMiddleware(RequestDelegate next, IUmbracoContextFa
             foreach (IPublishedContent page in home.DescendantsOrSelf(culture: "*").Where(IsListed))
             {
                 string[] cultures = Cultures.Where(c => page.IsPublished(c)).ToArray();
+                WriteUrls(cultures, culture => Absolute(page, culture, origin), page.CultureDate);
+            }
+
+            // Not a content node, so the loop above doesn't find it. It has no date of its own.
+            WriteUrls(Cultures.Where(c => home.IsPublished(c)).ToArray(), culture => origin + PrivacyPage.Url(home, culture));
+            xml.WriteEndElement();
+
+            void WriteUrls(string[] cultures, Func<string, string> url, Func<string, DateTime>? modified = null)
+            {
                 foreach (string culture in cultures)
                 {
                     xml.WriteStartElement("url", ns);
-                    xml.WriteElementString("loc", ns, Absolute(page, culture, origin));
-                    xml.WriteElementString("lastmod", ns, page.CultureDate(culture).ToUniversalTime().ToString("yyyy-MM-dd"));
+                    xml.WriteElementString("loc", ns, url(culture));
+                    if (modified is not null)
+                    {
+                        xml.WriteElementString("lastmod", ns, modified(culture).ToUniversalTime().ToString("yyyy-MM-dd"));
+                    }
+
                     foreach (string alternate in cultures)
                     {
                         xml.WriteStartElement("xhtml", "link", xhtml);
                         xml.WriteAttributeString("rel", "alternate");
                         xml.WriteAttributeString("hreflang", alternate);
-                        xml.WriteAttributeString("href", Absolute(page, alternate, origin));
+                        xml.WriteAttributeString("href", url(alternate));
                         xml.WriteEndElement();
                     }
 
                     xml.WriteEndElement();
                 }
             }
-
-            xml.WriteEndElement();
         }
 
         return System.Text.Encoding.UTF8.GetString(text.ToArray());

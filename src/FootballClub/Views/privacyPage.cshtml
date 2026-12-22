@@ -1,0 +1,50 @@
+@inherits UmbracoViewPage<Home>
+@using FootballClub.Features.Privacy
+@using FootballClub.Features.Site
+@{
+    Layout = "master.cshtml";
+    string culture = System.Globalization.CultureInfo.CurrentUICulture.Name;
+    bool danish = culture.StartsWith("da", StringComparison.OrdinalIgnoreCase);
+    string title = PrivacyPage.Title(culture);
+    ViewData[VirtualPage.ViewDataKey] = new VirtualPage(
+        title,
+        danish ? $"Sådan bruger {Model.SiteName} dine oplysninger." : $"How {Model.SiteName} uses your data.",
+        c => PrivacyPage.Url(Model, c));
+}
+<section class="fc-pagehead fc-pattern">
+    <div class="fc-wrap">
+        <h1>@title</h1>
+        <nav aria-label="@Umbraco.GetDictionaryValue("Common.Breadcrumb")">
+            <ol class="fc-crumbs">
+                <li><a href="@Model.Url()">@Model.Name</a></li>
+                <li aria-current="page">@title</li>
+            </ol>
+        </nav>
+    </div>
+</section>
+<section class="fc-section">
+    <div class="fc-wrap">
+        <div class="fc-prose">
+            @if (Model.HasValue("privacyText"))
+            {
+                @Model.PrivacyText
+            }
+            else if (danish)
+            {
+                <p class="fc-lead">Dette er en eksempeltekst. @Model.SiteName er en opdigtet klub på et demosite.</p>
+                <h2>Brug ikke rigtige oplysninger</h2>
+                <p>Formularerne virker, og det, du skriver i dem, bliver gemt. Skriv derfor ikke dit rigtige navn, din e-mail eller andet, du ikke vil dele.</p>
+                <h2>Her skriver klubben sin egen tekst</h2>
+                <p>En rigtig klub fortæller her, hvilke oplysninger den gemmer, hvad de bruges til, hvor længe de gemmes, og hvem man skriver til for at få dem slettet.</p>
+            }
+            else
+            {
+                <p class="fc-lead">This is a sample text. @Model.SiteName is a fictional club on a demo site.</p>
+                <h2>Don't use real data</h2>
+                <p>The forms work, and what you write in them is stored. So don't enter your real name, your email or anything else you don't want to share.</p>
+                <h2>The club's own text goes here</h2>
+                <p>A real club says here which data it keeps, what it's used for, how long it's kept and who to write to to have it deleted.</p>
+            }
+        </div>
+    </div>
+</section>
