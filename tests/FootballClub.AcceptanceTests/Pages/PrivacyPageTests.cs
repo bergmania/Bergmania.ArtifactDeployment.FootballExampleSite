@@ -7,8 +7,8 @@ namespace FootballClub.AcceptanceTests.Pages;
 public sealed class PrivacyPageTests
 {
     [Test]
-    [Arguments("/privatliv/", "/en/privacy/", "Privatliv", "dataansvarlig")]
-    [Arguments("/en/privacy/", "/privatliv/", "Privacy", "data controller")]
+    [Arguments("/privatliv/", "/en/privacy/", "Privatliv", "eksempeltekst")]
+    [Arguments("/en/privacy/", "/privatliv/", "Privacy", "sample text")]
     public async Task Get_PrivacyPage_IsItsOwnPageInTheLanguage(string path, string otherPath, string title, string text, CancellationToken cancellationToken)
     {
         (HttpResponseMessage response, string body) = await Http.GetAsync(path, cancellationToken);

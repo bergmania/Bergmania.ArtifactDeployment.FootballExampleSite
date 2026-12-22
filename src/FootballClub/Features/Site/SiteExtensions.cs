@@ -13,10 +13,9 @@ public static class SiteExtensions
     public static Home Home(this IPublishedContent content) =>
         content.AncestorOrSelf<Home>() ?? throw new InvalidOperationException("Content is not below a Home node.");
 
-    /// <summary>The menu's pages. The club's own privacy page has its own link in the footer, so it's left out.</summary>
     public static IEnumerable<IPublishedContent> NavigationItems(this Home home) =>
         home.Children()
-            .Where(c => c.Key != home.PrivacyPage?.Key && c.IsVisible() && c.TemplateId > 0 && !c.Value<bool>("hideFromNavigation"));
+            .Where(c => c.IsVisible() && c.TemplateId > 0 && !c.Value<bool>("hideFromNavigation"));
 
     public static T? FirstChildOfType<T>(this Home home)
         where T : class, IPublishedContent =>

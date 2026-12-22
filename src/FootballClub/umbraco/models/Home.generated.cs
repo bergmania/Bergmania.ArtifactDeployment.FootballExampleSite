@@ -297,12 +297,12 @@ namespace Umbraco.Cms.Web.Common.PublishedModels
 		public virtual string PrimaryColor => this.Value<string>(_publishedValueFallback, "primaryColor");
 
 		///<summary>
-		/// Privacy page: A page below this club with its own privacy text. Leave empty to show the standard text.
+		/// Privacy text: Shown on the club's privacy page. Leave empty for the sample text.
 		///</summary>
 		[global::System.CodeDom.Compiler.GeneratedCodeAttribute("Umbraco.ModelsBuilder.Embedded", "17.8.3+fd9db39")]
 		[global::System.Diagnostics.CodeAnalysis.MaybeNull]
-		[ImplementPropertyType("privacyPage")]
-		public virtual global::Umbraco.Cms.Core.Models.PublishedContent.IPublishedContent PrivacyPage => this.Value<global::Umbraco.Cms.Core.Models.PublishedContent.IPublishedContent>(_publishedValueFallback, "privacyPage");
+		[ImplementPropertyType("privacyText")]
+		public virtual global::Umbraco.Cms.Core.Strings.IHtmlEncodedString PrivacyText => this.Value<global::Umbraco.Cms.Core.Strings.IHtmlEncodedString>(_publishedValueFallback, "privacyText");
 
 		///<summary>
 		/// Register page
