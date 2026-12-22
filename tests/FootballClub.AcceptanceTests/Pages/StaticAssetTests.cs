@@ -62,13 +62,17 @@ public sealed partial class StaticAssetTests
         await Assert.That(media).All(m => m.Contains("v=", StringComparison.Ordinal));
     }
 
+    /// <summary>
+    /// The extra query value makes the CDN ask the site. A CDN location can hold a copy, headers included, from before
+    /// the last deploy.
+    /// </summary>
     [Test]
     public async Task Get_ResizedMedia_IsCachedForAYear(CancellationToken cancellationToken)
     {
         (_, string body) = await Http.GetAsync("/", cancellationToken);
         string resized = MediaRefRegex().Matches(body).Select(m => WebUtility.HtmlDecode(m.Groups[1].Value)).First(m => m.Contains("width=", StringComparison.Ordinal));
 
-        (HttpResponseMessage response, _) = await Http.GetAsync(resized, cancellationToken);
+        (HttpResponseMessage response, _) = await Http.GetAsync($"{resized}&test={Guid.NewGuid():N}", cancellationToken);
 
         await Assert.That(response.StatusCode).IsEqualTo(HttpStatusCode.OK);
         await Assert.That(response.Headers.CacheControl?.MaxAge).IsEqualTo(TimeSpan.FromDays(365));
