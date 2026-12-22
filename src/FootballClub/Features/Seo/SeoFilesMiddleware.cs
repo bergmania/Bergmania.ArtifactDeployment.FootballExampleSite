@@ -92,8 +92,9 @@ internal sealed class SeoFilesMiddleware(RequestDelegate next, IUmbracoContextFa
                 WriteUrls(cultures, culture => Absolute(page, culture, origin), page.CultureDate);
             }
 
-            // Not a content node, so the loop above doesn't find it. It has no date of its own.
-            WriteUrls(Cultures.Where(c => home.IsPublished(c)).ToArray(), culture => origin + PrivacyPage.Url(home, culture));
+            // The standard privacy text isn't a content node, so the loop above doesn't find it. It has no date of its
+            // own. A club's own privacy page is a content node and already listed.
+            WriteUrls(Cultures.Where(c => home.IsPublished(c) && PrivacyPage.Own(home, c) is null).ToArray(), culture => origin + PrivacyPage.Url(home, culture));
             xml.WriteEndElement();
 
             void WriteUrls(string[] cultures, Func<string, string> url, Func<string, DateTime>? modified = null)
