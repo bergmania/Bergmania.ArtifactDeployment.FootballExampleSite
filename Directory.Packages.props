@@ -38,5 +38,6 @@
     <PackageVersion Include="OpenTelemetry.Instrumentation.Runtime" Version="1.22.0" />
     <PackageVersion Include="TUnit" Version="1.95.9" />
     <PackageVersion Include="TUnit.Playwright" Version="1.95.9" />
+    <PackageVersion Include="YamlDotNet" Version="18.1.2" />
   </ItemGroup>
 </Project>

@@ -17,6 +17,7 @@
     <PackageReference Include="CommunityToolkit.Aspire.Hosting.Mailpit" />
     <PackageReference Include="OpenTelemetry.Exporter.OpenTelemetryProtocol" />
     <PackageReference Include="OpenTelemetry.Extensions.Hosting" />
+    <PackageReference Include="YamlDotNet" />
   </ItemGroup>
 
 </Project>
