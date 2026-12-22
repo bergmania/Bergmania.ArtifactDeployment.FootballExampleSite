@@ -1,8 +1,10 @@
 ﻿@inherits UmbracoViewPage<ContactPage>
+@using FootballClub.Features.Privacy
 @using FootballClub.Features.Site
 @{
     Layout = "master.cshtml";
     ViewData["RendersForm"] = true;
+    string culture = System.Globalization.CultureInfo.CurrentUICulture.Name;
 }
 @section scripts {
     @Html.LeafletScripts()
@@ -33,6 +35,7 @@
                 <div class="fc-form">
                     @await Component.InvokeAsync("RenderForm", new { formId, theme = "default", includeScripts = true })
                 </div>
+                <p><a href="@PrivacyPage.Url(Model.Home(), culture)">@(culture.StartsWith("da") ? "Sådan bruger vi dine oplysninger" : "How we use your data")</a></p>
             }
         </div>
     </div>

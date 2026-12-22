@@ -1,4 +1,5 @@
 ﻿@inherits UmbracoViewPage<RegisterPage>
+@using FootballClub.Features.Privacy
 @using Umbraco.Cms.Core.Security
 @using Umbraco.Cms.Web.Website.Controllers
 @using Umbraco.Cms.Web.Website.Models
@@ -14,6 +15,7 @@
         AutomaticLogIn = true,
         RedirectUrl = home.MembersPage?.Url() ?? home.Url(),
     };
+    string culture = System.Globalization.CultureInfo.CurrentUICulture.Name;
     string Label(string key) => Umbraco.GetDictionaryValue(key);
 }
 <section class="fc-section">
@@ -68,6 +70,7 @@
                                 </div>
                             </fieldset>
                         }
+                        <p class="fc-switch"><a href="@PrivacyPage.Url(home, culture)">@(culture.StartsWith("da") ? "Sådan bruger vi dine oplysninger" : "How we use your data")</a></p>
                         if (home.LoginPage is not null)
                         {
                             <p class="fc-switch">@Label("Member.HaveAccount") <a href="@home.LoginPage.Url()">@Label("Member.Login")</a></p>

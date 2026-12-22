@@ -11,11 +11,14 @@
     string otherCulture = System.Globalization.CultureInfo.CurrentUICulture.Name == "da-DK" ? "en-US" : "da-DK";
     @* Relative: a club has the same paths on every hostname ("/" Danish, "/en" English), and Umbraco would otherwise
        pick the first English domain, which may be another hostname (such as the local one) than the visitor's. *@
-    string? otherUrl = current.IsPublished(otherCulture)
+    VirtualPage? virtualPage = ViewData[VirtualPage.ViewDataKey] as VirtualPage;
+    string? otherUrl = virtualPage is not null
+        ? virtualPage.Url(otherCulture)
+        : current.IsPublished(otherCulture)
         ? current.Url(culture: otherCulture, mode: UrlMode.Relative)
         : home.Url(culture: otherCulture, mode: UrlMode.Relative);
 
-    bool IsCurrent(IPublishedContent item) => current.Id == item.Id;
+    bool IsCurrent(IPublishedContent item) => virtualPage is null && current.Id == item.Id;
     bool IsInPath(IPublishedContent item) => current.Path.Split(',').Contains(item.Id.ToString());
 }
 <header class="fc-header" data-header>

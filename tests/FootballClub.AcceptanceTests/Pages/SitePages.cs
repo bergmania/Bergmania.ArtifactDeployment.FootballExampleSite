@@ -9,8 +9,8 @@ public static class SitePages
     {
         string[] paths =
         [
-            "/", "/om-klubben/", "/holdet/", "/kampprogram/", "/resultater/", "/nyheder/", "/galleri/", "/kontakt/", "/log-ind/", "/bliv-medlem/",
-            "/en/", "/en/about-the-club/", "/en/team/", "/en/fixtures/", "/en/results/", "/en/news/", "/en/gallery/", "/en/contact/", "/en/log-in/", "/en/become-a-member/",
+            "/", "/om-klubben/", "/holdet/", "/kampprogram/", "/resultater/", "/nyheder/", "/galleri/", "/kontakt/", "/log-ind/", "/bliv-medlem/", "/privatliv/",
+            "/en/", "/en/about-the-club/", "/en/team/", "/en/fixtures/", "/en/results/", "/en/news/", "/en/gallery/", "/en/contact/", "/en/log-in/", "/en/become-a-member/", "/en/privacy/",
         ];
         return paths.Select(path => (Func<string>)(() => path));
     }

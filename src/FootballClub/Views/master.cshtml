@@ -4,7 +4,9 @@
 @{
     Home home = Model.Home();
     string? metaTitle = Model.Value<string>("metaTitle");
-    string title = !string.IsNullOrWhiteSpace(metaTitle)
+    string title = ViewData[VirtualPage.ViewDataKey] is VirtualPage virtualPage
+        ? $"{virtualPage.Title} | {home.SiteName}"
+        : !string.IsNullOrWhiteSpace(metaTitle)
         ? metaTitle
         : Model is Home ? home.SiteName : $"{Model.Name} | {home.SiteName}";
     string culture = System.Globalization.CultureInfo.CurrentUICulture.TwoLetterISOLanguageName;

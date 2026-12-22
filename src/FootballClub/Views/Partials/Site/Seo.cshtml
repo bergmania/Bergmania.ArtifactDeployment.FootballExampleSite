@@ -9,7 +9,9 @@
     Home home = Model.Home();
     string currentCulture = System.Globalization.CultureInfo.CurrentUICulture.Name;
     string? origin = Context.Features.Get<Umbraco.Cms.Web.Common.Routing.UmbracoRouteValues>()?.PublishedRequest.Domain?.Uri.GetLeftPart(UriPartial.Authority);
+    VirtualPage? virtualPage = ViewData[VirtualPage.ViewDataKey] as VirtualPage;
     string? Absolute(string culture) =>
+        virtualPage is not null ? origin + virtualPage.Url(culture) :
         origin is null ? Model.Url(culture: culture, mode: UrlMode.Absolute) : origin + Model.Url(culture: culture, mode: UrlMode.Relative);
     string[] cultures = new[] { "da-DK", "en-US" }.Where(c => Model.IsPublished(c)).ToArray();
     string? canonical = Absolute(currentCulture);
@@ -18,7 +20,7 @@
     {
         canonical += $"?{FootballClub.Features.Matches.Paging.QueryKey}={listPage}";
     }
-    string? description = Model.Description(home);
+    string? description = virtualPage?.Description ?? Model.Description(home);
     // A page image is cropped to the 1200x630 preview size; the logo is shown whole, so it isn't cropped.
     MediaWithCrops? image = Model.ShareImage();
     bool large = image is not null;

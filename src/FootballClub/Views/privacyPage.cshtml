@@ -1,0 +1,40 @@
+﻿@inherits UmbracoViewPage<Home>
+@using FootballClub.Features.Privacy
+@using FootballClub.Features.Site
+@using Microsoft.Extensions.Options
+@inject IOptions<PrivacyOptions> PrivacyOptions
+@{
+    Layout = "master.cshtml";
+    string culture = System.Globalization.CultureInfo.CurrentUICulture.Name;
+    bool danish = culture.StartsWith("da", StringComparison.OrdinalIgnoreCase);
+    string title = PrivacyPage.Title(culture);
+    ViewData[VirtualPage.ViewDataKey] = new VirtualPage(
+        title,
+        danish
+            ? $"Hvilke personoplysninger {Model.SiteName} gemmer, hvad de bruges til, og hvordan du får dem slettet."
+            : $"Which personal data {Model.SiteName} keeps, what it's used for and how to have it deleted.",
+        c => PrivacyPage.Url(Model, c));
+    var contact = new PrivacyContact(
+        PrivacyOptions.Value.Controller is { Length: > 0 } controller ? controller : Model.SiteName,
+        PrivacyOptions.Value.ContactEmail is { Length: > 0 } email ? email : Model.Email);
+}
+<section class="fc-pagehead fc-pattern">
+    <div class="fc-wrap">
+        <h1>@title</h1>
+        <nav aria-label="@Umbraco.GetDictionaryValue("Common.Breadcrumb")">
+            <ol class="fc-crumbs">
+                <li><a href="@Model.Url()">@Model.Name</a></li>
+                <li aria-current="page">@title</li>
+            </ol>
+        </nav>
+    </div>
+</section>
+<section class="fc-section">
+    <div class="fc-wrap">
+        <div class="fc-prose" data-privacy>
+            @* Remove this line when the text has been approved. *@
+            <p lang="en"><strong>AI-assisted draft — pending legal/compliance review</strong></p>
+            <partial name="@(danish ? "Privacy/Danish" : "Privacy/English")" model="contact" />
+        </div>
+    </div>
+</section>
