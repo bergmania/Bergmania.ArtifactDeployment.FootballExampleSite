@@ -95,16 +95,28 @@ jobs:
           done
           echo "Images warmed up"
 
+      # Right after a deployment or swap a single test can catch the site mid-change (once, a resized image still
+      # had the old max-age). Read-only runs try once more before they fail, so one blip doesn't hold up an
+      # unattended Dependabot update or ask for a rollback. Runs that write never retry, so nothing is created twice.
       - name: Run the tests
+        shell: bash
         env:
           SITE_URL: ${{ inputs.site-url }}
           NO_CLUB_SITE_URL: ${{ inputs.no-club-url }}
           CLUB_SITE_URL: ${{ inputs.club-url }}
           SITE_ALLOW_WRITES: ${{ inputs.allow-writes }}
-        run: >
-          dotnet run --project tests/FootballClub.AcceptanceTests -c Release --no-build --
-          --report-trx --results-directory ${{ github.workspace }}/test-results
-          ${{ inputs.smoke && '--treenode-filter "/*/*/SetupGuideTests/*"' || '' }}
+          FILTER: ${{ inputs.smoke && '/*/*/SetupGuideTests/*' || '' }}
+        run: |
+          run_tests() {
+            dotnet run --project tests/FootballClub.AcceptanceTests -c Release --no-build -- \
+              --report-trx --results-directory "$GITHUB_WORKSPACE/test-results/$1" \
+              ${FILTER:+--treenode-filter "$FILTER"}
+          }
+          run_tests first && exit 0
+          [ "$SITE_ALLOW_WRITES" = true ] && exit 1
+          echo "::warning::The tests failed. They only read, so they run once more in 30 seconds."
+          sleep 30
+          run_tests retry
 
       - name: Upload test results
         if: always()
